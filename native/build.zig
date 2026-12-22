@@ -16,11 +16,10 @@ pub fn build(b: *std.Build) void {
         .root = b.path("src"),
         .files = &.{
             "api.c",
-            "app.pb-c.c",
+            "exports.c",
         },
         .flags = &.{ "-Wall", "-Wextra" },
     });
-    mod.linkSystemLibrary("protobuf-c", .{});
     mod.linkSystemLibrary("gstreamer-1.0", .{});
     mod.linkSystemLibrary("glib-2.0", .{});
     mod.linkSystemLibrary("gobject-2.0", .{});
@@ -57,12 +56,11 @@ pub fn build(b: *std.Build) void {
         .root = b.path("src"),
         .files = &.{
             "api.c",
-            "app.pb-c.c",
+            "exports.c",
             "_dbg.c",
         },
         .flags = &.{ "-Wall", "-Wextra" },
     });
-    dbg_mod.linkSystemLibrary("protobuf-c", .{});
     dbg_mod.linkSystemLibrary("gstreamer-1.0", .{});
     dbg_mod.linkSystemLibrary("glib-2.0", .{});
     dbg_mod.linkSystemLibrary("gobject-2.0", .{});

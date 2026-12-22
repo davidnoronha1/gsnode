@@ -79,7 +79,7 @@ cd gsnode && bun run dev
 
 GSNode enforces fine-grained permissions defined in `gsnode/aerogel.cfg.json`:
 
-- **Function Whitelist**: Only allows calling `get_gs_elements`, `run_pipeline`, and `stop_pipeline`.
+- **Function Whitelist**: Only allows calling `get_gs_elements`, `run_pipeline`, `stop_pipeline`, and `get_logs`.
 - **Topic Subscriptions**: Emits real-time pipeline events over `pipeline_log`.
 - **Subprocess Policy**: Configured with `allowSubprocess: true` to support GStreamer's isolated plugin scanner (`gst-plugin-scanner`) and external hardware helper binaries.
 - **Network Permissions**: Configured with `allowConnect: true` and `allowBind: true` to support networked streaming pipelines (RTSP, TCP, UDP).

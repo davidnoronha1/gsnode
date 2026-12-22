@@ -1,5 +1,5 @@
 import { type Edge, type Node, type XYPosition } from "@xyflow/react";
-import { type gs_element_info as GsElementInfo, type Igs_capability, type Igs_pad_info } from "../proto/types";
+import type { GsCapability, GsElementInfo, GsPadInfo } from "../types";
 
 export type NodeProperty = {
   key: string;
@@ -42,7 +42,7 @@ export function createFlowNode(element: GsElementInfo, position: XYPosition): Fl
 
 // ── Cap compatibility ─────────────────────────────────────────────────────────
 
-export function getCapMediaType(caps: Igs_capability[] | null | undefined): string | null {
+export function getCapMediaType(caps: GsCapability[] | null | undefined): string | null {
   if (!caps || caps.length === 0) return null;
   const name = caps[0].name;
   if (!name) return null;
@@ -50,8 +50,8 @@ export function getCapMediaType(caps: Igs_capability[] | null | undefined): stri
 }
 
 export function capsAreCompatible(
-  srcCaps: Igs_capability[] | null | undefined,
-  sinkCaps: Igs_capability[] | null | undefined,
+  srcCaps: GsCapability[] | null | undefined,
+  sinkCaps: GsCapability[] | null | undefined,
 ): boolean {
   const srcType = getCapMediaType(srcCaps);
   const sinkType = getCapMediaType(sinkCaps);
@@ -62,7 +62,7 @@ export function capsAreCompatible(
 
 // ── Pad utilities ─────────────────────────────────────────────────────────────
 
-export function isRequestPad(pad: Pick<Igs_pad_info, "name" | "presence">): boolean {
+export function isRequestPad(pad: Pick<GsPadInfo, "name" | "presence">): boolean {
   return pad.presence === "request" || (pad.name ?? "").includes("%");
 }
 
@@ -70,7 +70,7 @@ export function instantiatePadId(templateName: string, index: number): string {
   return templateName.replace(/%[ud]/, String(index));
 }
 
-export function findPadForHandle(pads: Igs_pad_info[], handleId: string): Igs_pad_info | undefined {
+export function findPadForHandle(pads: GsPadInfo[], handleId: string): GsPadInfo | undefined {
   const exact = pads.find((p) => p.name === handleId);
   if (exact) return exact;
   // template match: "src_0" → "src_%u"

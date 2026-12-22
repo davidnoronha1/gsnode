@@ -1,14 +1,14 @@
 import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
 import { memo, useState, useCallback } from "react";
 import { type FlowNode, type NodeProperty, isRequestPad, instantiatePadId } from "./logic";
-import type { Igs_pad_info } from "../proto/types";
+import type { GsPadInfo } from "../types";
 
 function getHandleTop(index: number, total: number): string {
   if (total <= 1) return "50%";
   return `${((index + 1) / (total + 1)) * 100}%`;
 }
 
-function getPadHandleIds(pad: Igs_pad_info, instanceCount: number): string[] {
+function getPadHandleIds(pad: GsPadInfo, instanceCount: number): string[] {
   if (isRequestPad(pad)) {
     const count = Math.max(1, instanceCount + 1);
     return Array.from({ length: count }, (_, i) => instantiatePadId(pad.name ?? `pad_%u`, i));

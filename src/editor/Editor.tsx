@@ -30,9 +30,9 @@ import {
   type FlowNode,
   type PresetNodeSpec,
 } from "./logic";
-import { type gs_element_info as GsElementInfo, type Igs_pad_info } from "../proto/types";
+import type { GsElementInfo, GsPadInfo } from "../types";
 
-function firstPadId(pads: Igs_pad_info[]): string | null {
+function firstPadId(pads: GsPadInfo[]): string | null {
   if (pads.length === 0) return null;
   const pad = pads[0];
   if (isRequestPad(pad)) return instantiatePadId(pad.name ?? "pad_%u", 0);
@@ -64,7 +64,7 @@ function makeConverterElement(name: string): GsElementInfo {
     inputPads: [],
     outputPads: [],
     options: [],
-  } as unknown as GsElementInfo;
+  };
 }
 
 function FlowCanvas({ onReady }: EditorProps) {
@@ -103,11 +103,11 @@ function FlowCanvas({ onReady }: EditorProps) {
 
     if (srcNode && connection.sourceHandle) {
       const pad = findPadForHandle(srcNode.data.elementInfo.outputPads ?? [], connection.sourceHandle);
-      if (pad && isRequestPad(pad as Igs_pad_info)) bumpInstancePad(connection.source!, pad.name ?? "");
+      if (pad && isRequestPad(pad)) bumpInstancePad(connection.source!, pad.name ?? "");
     }
     if (tgtNode && connection.targetHandle) {
       const pad = findPadForHandle(tgtNode.data.elementInfo.inputPads ?? [], connection.targetHandle);
-      if (pad && isRequestPad(pad as Igs_pad_info)) bumpInstancePad(connection.target!, pad.name ?? "");
+      if (pad && isRequestPad(pad)) bumpInstancePad(connection.target!, pad.name ?? "");
     }
   }, [setEdges, bumpInstancePad]);
 
@@ -120,8 +120,8 @@ function FlowCanvas({ onReady }: EditorProps) {
     const srcPad = findPadForHandle(srcNode.data.elementInfo.outputPads ?? [], connection.sourceHandle ?? "");
     const tgtPad = findPadForHandle(tgtNode.data.elementInfo.inputPads ?? [], connection.targetHandle ?? "");
 
-    const srcCaps = (srcPad as Igs_pad_info | undefined)?.caps ?? [];
-    const tgtCaps = (tgtPad as Igs_pad_info | undefined)?.caps ?? [];
+    const srcCaps = srcPad?.caps ?? [];
+    const tgtCaps = tgtPad?.caps ?? [];
 
     if (capsAreCompatible(srcCaps, tgtCaps)) { commitConnection(connection); return; }
 

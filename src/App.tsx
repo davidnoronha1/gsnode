@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import './App.css'
 import { Editor } from './editor/Editor'
 import { Sidebar } from './components/Sidebar'
-import { type gs_element_info as GsElementInfo } from './proto/types';
+import { type GsElementInfo } from './types';
 import { runPipeline, stopPipeline, onPipelineLog } from './services/gst';
 import { type EditorContext } from './editor/logic';
 

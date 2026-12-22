@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { type gs_element_info as GsElementInfo } from "../proto/types";
+import type { GsElementInfo } from "../types";
 import { getGStreamerElements } from "../services/gst";
 import { type EditorContext } from "../editor/logic";
 
@@ -90,7 +90,7 @@ function ScreenRecordPreset({ editorContext, elements }: { editorContext: Editor
 
   const findEl = (name: string): GsElementInfo =>
     elements.find((el) => el.name === name) ??
-    ({ name, longname: name, class: "", iconName: "", description: "", documentationUri: "", inputPads: [], outputPads: [], options: [] } as unknown as GsElementInfo);
+    { name, longname: name, class: "", iconName: "", description: "", documentationUri: "", inputPads: [], outputPads: [], options: [] };
 
   const add = () => {
     if (!editorContext) return;
@@ -183,7 +183,8 @@ export function Sidebar({ onAddNode, editorContext }: SidebarProps) {
   const onToggle = (path: string) =>
     setExpandedPaths((prev) => {
       const next = new Set(prev);
-      next.has(path) ? next.delete(path) : next.add(path);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
       return next;
     });
 

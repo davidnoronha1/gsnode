@@ -1,10 +1,9 @@
-#include "app.pb-c.h"
+#include "aerogel.h"
 #include "glib.h"
 #include "gst/gstcaps.h"
 #include "gst/gstcompat.h"
 #include "gst/gstpluginfeature.h"
 #include "gst/gstvalue.h"
-#include "native.h"
 #include <gst/gst.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -13,111 +12,136 @@
 
 bool gs_init_done = false;
 
-void get_gs_info(GsInfo *output) {
+void get_gs_info(aerogel_arena *a, gs_info *output) {
   if (!gs_init_done) {
     gst_init(NULL, NULL);
     gs_init_done = true;
   }
-  char *version = gst_version_string();
-  output->version = version;
+  output->version = ag_str(a, gst_version_string());
 }
 
-void _get_gs_caps_info(GsPadInfo *pad_info, const GstCaps *caps) {
+static void fill_gs_caps(aerogel_arena *a, aerogel_array *out_caps,
+                         const GstCaps *caps) {
   if (!caps)
     return;
 
-  GArray *caps_array = g_array_sized_new(FALSE, FALSE, sizeof(GsCapability *), gst_caps_get_size(caps));
+  guint n_caps = gst_caps_get_size(caps);
+  if (!n_caps)
+    return;
 
-  for (int i = 0; i < gst_caps_get_size(caps); i++) {
+  uint32_t caps_off = AG_ARRAY(a, gs_capability, n_caps, out_caps);
+  if (a->failed || !caps_off)
+    return;
+
+  for (guint i = 0; i < n_caps; i++) {
     GstStructure *structure = gst_caps_get_structure(caps, i);
     GstCapsFeatures *features = gst_caps_get_features(caps, i);
 
-	GsCapability *capability = g_new0(GsCapability, 1);
-	gs_capability__init(capability);
+    gs_capability capability = {0};
+    capability.name = ag_str(a, gst_structure_get_name(structure));
 
-	capability->name = gst_structure_get_name(structure);
-	capability->features = (gchar *)gst_caps_features_to_string(features);
+    gchar *features_str = gst_caps_features_to_string(features);
+    capability.features = ag_str(a, features_str);
+    g_free(features_str);
 
-	GArray *fields_array =
-		g_array_sized_new(FALSE, FALSE, sizeof(GsCapability__FieldsEntry *),
-						  gst_structure_n_fields(structure));
+    guint n_fields = gst_structure_n_fields(structure);
+    if (n_fields > 0) {
+      uint32_t fields_off =
+          AG_ARRAY(a, gs_capability_field, n_fields, &capability.fields);
+      for (guint j = 0; j < n_fields && !a->failed; j++) {
+        const gchar *field_name = gst_structure_nth_field_name(structure, j);
+        gchar *field_value = gst_value_serialize(
+            gst_structure_get_value(structure, field_name));
 
-	for (int j = 0; j < gst_structure_n_fields(structure); j++) {
-		const gchar *field_name = gst_structure_nth_field_name(structure, j);
-		char* field_value = gst_value_serialize(gst_structure_get_value(structure, field_name));
+        gs_capability_field entry = {0};
+        entry.key = ag_str(a, field_name);
+        entry.value = ag_str(a, field_value);
+        g_free(field_value);
 
-		GsCapability__FieldsEntry *field_entry = g_new0(GsCapability__FieldsEntry, 1);
-		gs_capability__fields_entry__init(field_entry);
+        if (!a->failed && fields_off)
+          *AG_AT(a, fields_off, gs_capability_field, j) = entry;
+      }
+    }
 
-		field_entry->key = (gchar *)field_name;
-		field_entry->value = field_value;
-
-		g_array_append_val(fields_array, field_entry);
-	}
-
-	capability->n_fields = fields_array->len;
-	capability->fields =
-		(GsCapability__FieldsEntry **)g_array_free(fields_array, FALSE);
-
-	g_array_append_val(caps_array, capability);
+    if (!a->failed && caps_off)
+      *AG_AT(a, caps_off, gs_capability, i) = capability;
   }
-
-  pad_info->n_caps = caps_array->len;
-  pad_info->caps = (GsCapability **)g_array_free(caps_array, FALSE);
 }
 
-void _get_gs_element_pads(GsElementInfo *element_info,
-                          GstElementFactory *factory) {
+static void fill_gs_element_pads(aerogel_arena *a, gs_element_info *element_info,
+                                 GstElementFactory *factory) {
   const GList *pads = gst_element_factory_get_static_pad_templates(factory);
-  GArray *input_pads_array = g_array_new(FALSE, FALSE, sizeof(GsPadInfo *));
-  GArray *output_pads_array = g_array_new(FALSE, FALSE, sizeof(GsPadInfo *));
 
+  guint n_input = 0;
+  guint n_output = 0;
   for (const GList *l = pads; l != NULL; l = l->next) {
-    const GstStaticPadTemplate *pad_template = (GstStaticPadTemplate *)l->data;
+    const GstStaticPadTemplate *pad_template = (const GstStaticPadTemplate *)l->data;
+    if (!pad_template || pad_template->name_template == NULL)
+      continue;
+    if (pad_template->direction == GST_PAD_SRC)
+      n_output++;
+    else if (pad_template->direction == GST_PAD_SINK)
+      n_input++;
+  }
 
-    if (pad_template->name_template == NULL)
+  if (n_input > 0)
+    AG_ARRAY(a, gs_pad_info, n_input, &element_info->input_pads);
+  if (n_output > 0)
+    AG_ARRAY(a, gs_pad_info, n_output, &element_info->output_pads);
+  if (a->failed)
+    return;
+
+  guint input_idx = 0;
+  guint output_idx = 0;
+  for (const GList *l = pads; l != NULL; l = l->next) {
+    const GstStaticPadTemplate *pad_template = (const GstStaticPadTemplate *)l->data;
+    if (!pad_template || pad_template->name_template == NULL)
       continue;
 
-    GsPadInfo *pad_info = g_new(GsPadInfo, 1);
-    gs_pad_info__init(pad_info);
+    gboolean is_src = pad_template->direction == GST_PAD_SRC;
+    gboolean is_sink = pad_template->direction == GST_PAD_SINK;
+    if (!is_src && !is_sink)
+      continue;
 
-    pad_info->name = pad_template->name_template;
+    gs_pad_info pad_info = {0};
+    pad_info.name = ag_str(a, pad_template->name_template);
 
-    const GstCaps *caps = gst_static_caps_get(&pad_template->static_caps);
-	_get_gs_caps_info(pad_info, caps);
+    GstCaps *caps = gst_static_caps_get(&pad_template->static_caps);
+    fill_gs_caps(a, &pad_info.caps, caps);
+    if (caps)
+      gst_caps_unref(caps);
 
     switch (pad_template->presence) {
     case GST_PAD_ALWAYS:
-      pad_info->presence = "always";
+      pad_info.presence = ag_str(a, "always");
       break;
     case GST_PAD_SOMETIMES:
-      pad_info->presence = "sometimes";
+      pad_info.presence = ag_str(a, "sometimes");
       break;
     case GST_PAD_REQUEST:
-      pad_info->presence = "request";
+      pad_info.presence = ag_str(a, "request");
+      break;
+    default:
       break;
     }
 
-    if (pad_template->direction == GST_PAD_SRC) {
-      pad_info->direction = "src";
-      g_array_append_val(output_pads_array, pad_info);
-    } else if (pad_template->direction == GST_PAD_SINK) {
-      pad_info->direction = "sink";
-      g_array_append_val(input_pads_array, pad_info);
+    if (is_src) {
+      pad_info.direction = ag_str(a, "src");
+      if (!a->failed && element_info->output_pads.off)
+        *AG_AT(a, element_info->output_pads.off, gs_pad_info, output_idx) = pad_info;
+      output_idx++;
     } else {
-      g_free(pad_info);
+      pad_info.direction = ag_str(a, "sink");
+      if (!a->failed && element_info->input_pads.off)
+        *AG_AT(a, element_info->input_pads.off, gs_pad_info, input_idx) = pad_info;
+      input_idx++;
     }
   }
-  element_info->n_input_pads = input_pads_array->len;
-  element_info->input_pads =
-      (GsPadInfo **)g_array_free(input_pads_array, FALSE);
-  element_info->n_output_pads = output_pads_array->len;
-  element_info->output_pads =
-      (GsPadInfo **)g_array_free(output_pads_array, FALSE);
 }
 
-void _get_gs_element_options(GsElementInfo *element_info,
-                             GstElementFactory *factory) {
+static void fill_gs_element_options(aerogel_arena *a,
+                                    gs_element_info *element_info,
+                                    GstElementFactory *factory) {
   GObjectClass *klass;
   GParamSpec **pspecs;
   guint n_properties;
@@ -148,134 +172,165 @@ void _get_gs_element_options(GsElementInfo *element_info,
     return;
   }
 
-  GArray *options_array = g_array_new(FALSE, FALSE, sizeof(GsOptionInfo *));
-
+  guint n_options = 0;
   for (guint i = 0; i < n_properties; i++) {
+    if (pspecs[i]->flags & G_PARAM_READWRITE)
+      n_options++;
+  }
+
+  if (n_options == 0) {
+    g_free(pspecs);
+    g_type_class_unref(klass);
+    gst_object_unref(loaded);
+    return;
+  }
+
+  uint32_t options_off = AG_ARRAY(a, gs_option_info, n_options,
+                                  &element_info->options);
+  if (a->failed) {
+    g_free(pspecs);
+    g_type_class_unref(klass);
+    gst_object_unref(loaded);
+    return;
+  }
+
+  guint option_idx = 0;
+  for (guint i = 0; i < n_properties && !a->failed; i++) {
     GParamSpec *pspec = pspecs[i];
 
     if (!(pspec->flags & G_PARAM_READWRITE))
       continue;
 
-    GsOptionInfo *option_info = g_new0(GsOptionInfo, 1);
-    gs_option_info__init(option_info);
+    gs_option_info option_info = {0};
 
-    option_info->name = (gchar *)g_param_spec_get_name(pspec);
-    option_info->nick = (gchar *)g_param_spec_get_nick(pspec);
-    option_info->blurb = (gchar *)g_param_spec_get_blurb(pspec);
+    option_info.name = ag_str(a, g_param_spec_get_name(pspec));
+    option_info.nick = ag_str(a, g_param_spec_get_nick(pspec));
+    option_info.blurb = ag_str(a, g_param_spec_get_blurb(pspec));
 
     GType value_type = G_PARAM_SPEC_VALUE_TYPE(pspec);
-    option_info->type_name = (gchar *)g_type_name(value_type);
+    option_info.type_name = ag_str(a, g_type_name(value_type));
 
+    const gchar *default_str = NULL;
     const GValue *default_value = g_param_spec_get_default_value(pspec);
     if (default_value) {
       if (G_VALUE_HOLDS_STRING(default_value)) {
-        option_info->default_value = (gchar *)g_value_get_string(default_value);
+        default_str = g_value_get_string(default_value);
       } else if (G_VALUE_HOLDS_BOOLEAN(default_value)) {
-        option_info->default_value =
-            g_value_get_boolean(default_value) ? "true" : "false";
+        default_str = g_value_get_boolean(default_value) ? "true" : "false";
       } else if (G_IS_PARAM_SPEC_ENUM(pspec) &&
                  G_VALUE_HOLDS_ENUM(default_value)) {
         GParamSpecEnum *penum = G_PARAM_SPEC_ENUM(pspec);
         gint enum_val = g_value_get_enum(default_value);
         GEnumValue *enum_value = g_enum_get_value(penum->enum_class, enum_val);
-        if (enum_value) {
-          option_info->default_value = (gchar *)enum_value->value_nick;
-        }
+        if (enum_value)
+          default_str = enum_value->value_nick;
       }
     }
+    option_info.default_value = ag_str(a, default_str);
 
     if (G_IS_PARAM_SPEC_INT(pspec)) {
       GParamSpecInt *pint = G_PARAM_SPEC_INT(pspec);
-      option_info->int_min = pint->minimum;
-      option_info->int_max = pint->maximum;
+      option_info.int_min = (int64_t)pint->minimum;
+      option_info.int_max = (int64_t)pint->maximum;
     } else if (G_IS_PARAM_SPEC_INT64(pspec)) {
       GParamSpecInt64 *pint64 = G_PARAM_SPEC_INT64(pspec);
-      option_info->int_min = pint64->minimum;
-      option_info->int_max = pint64->maximum;
+      option_info.int_min = (int64_t)pint64->minimum;
+      option_info.int_max = (int64_t)pint64->maximum;
     } else if (G_IS_PARAM_SPEC_UINT(pspec)) {
       GParamSpecUInt *puint = G_PARAM_SPEC_UINT(pspec);
-      option_info->int_min = puint->minimum;
-      option_info->int_max = puint->maximum;
+      option_info.int_min = (int64_t)puint->minimum;
+      option_info.int_max = (int64_t)puint->maximum;
     } else if (G_IS_PARAM_SPEC_UINT64(pspec)) {
       GParamSpecUInt64 *puint64 = G_PARAM_SPEC_UINT64(pspec);
-      option_info->int_min = puint64->minimum;
-      option_info->int_max = puint64->maximum;
+      option_info.int_min = (int64_t)puint64->minimum;
+      option_info.int_max = (int64_t)puint64->maximum;
     } else if (G_IS_PARAM_SPEC_FLOAT(pspec)) {
       GParamSpecFloat *pfloat = G_PARAM_SPEC_FLOAT(pspec);
-      option_info->double_min = pfloat->minimum;
-      option_info->double_max = pfloat->maximum;
+      option_info.double_min = (double)pfloat->minimum;
+      option_info.double_max = (double)pfloat->maximum;
     } else if (G_IS_PARAM_SPEC_DOUBLE(pspec)) {
       GParamSpecDouble *pdouble = G_PARAM_SPEC_DOUBLE(pspec);
-      option_info->double_min = pdouble->minimum;
-      option_info->double_max = pdouble->maximum;
+      option_info.double_min = pdouble->minimum;
+      option_info.double_max = pdouble->maximum;
     } else if (G_IS_PARAM_SPEC_ENUM(pspec)) {
       GParamSpecEnum *penum = G_PARAM_SPEC_ENUM(pspec);
       GEnumClass *eclass = penum->enum_class;
-      if (eclass) {
-        GArray *enum_values_array =
-            g_array_sized_new(FALSE, FALSE, sizeof(gchar *), eclass->n_values);
-        for (guint j = 0; j < eclass->n_values; j++) {
-          g_array_append_val(enum_values_array, eclass->values[j].value_nick);
+      if (eclass && eclass->n_values > 0) {
+        uint32_t enum_off = AG_ARRAY(a, aerogel_str, eclass->n_values,
+                                     &option_info.enum_values);
+        for (guint j = 0; j < eclass->n_values && !a->failed; j++) {
+          aerogel_str nickname = ag_str(a, eclass->values[j].value_nick);
+          if (enum_off)
+            *AG_AT(a, enum_off, aerogel_str, j) = nickname;
         }
-        option_info->n_enum_values = enum_values_array->len;
-        option_info->enum_values =
-            (gchar **)g_array_free(enum_values_array, FALSE);
       }
     }
 
-    g_array_append_val(options_array, option_info);
+    if (!a->failed && options_off && option_idx < n_options)
+      *AG_AT(a, options_off, gs_option_info, option_idx) = option_info;
+    option_idx++;
   }
-
-  element_info->n_options = options_array->len;
-  element_info->options = (GsOptionInfo **)g_array_free(options_array, FALSE);
 
   g_free(pspecs);
   g_type_class_unref(klass);
   gst_object_unref(loaded);
 }
 
-void get_gs_elements(GsElementsInfo *elements_info) {
-	if (!gs_init_done) {
-	gst_init(NULL, NULL);
-	gs_init_done = true;
+void get_gs_elements(aerogel_arena *a, gs_elements_info *elements_info) {
+  if (!gs_init_done) {
+    gst_init(NULL, NULL);
+    gs_init_done = true;
   }
   GstRegistry *reg = gst_registry_get();
   GList *features =
       gst_registry_get_feature_list(reg, GST_TYPE_ELEMENT_FACTORY);
   GList *orig_features = features;
 
-  GArray *elements_array = g_array_sized_new(
-      FALSE, FALSE, sizeof(GsElementInfo *), g_list_length(features));
-  features = orig_features;
-
-  while (features != NULL) {
-    GstPluginFeature *feature = (GstPluginFeature *)features->data;
-    if (GST_IS_ELEMENT_FACTORY(feature)) {
-      GstElementFactory *factory = GST_ELEMENT_FACTORY(feature);
-      GsElementInfo *element_info = g_new(GsElementInfo, 1);
-      gs_element_info__init(element_info);
-      element_info->longname =
-          (char *)gst_element_factory_get_longname(factory);
-      element_info->class_ = (char *)gst_element_factory_get_klass(factory);
-      element_info->icon_name =
-          (char *)gst_element_factory_get_icon_name(factory);
-      element_info->name = (char *)gst_plugin_feature_get_name(feature);
-      element_info->description =
-          (char *)gst_element_factory_get_description(factory);
-      element_info->documentation_uri =
-          (char *)gst_element_factory_get_documentation_uri(factory);
-
-      _get_gs_element_pads(element_info, factory);
-      _get_gs_element_options(element_info, factory);
-
-      g_array_append_val(elements_array, element_info);
-    }
-    features = features->next;
+  guint n_elements = 0;
+  for (GList *l = orig_features; l != NULL; l = l->next) {
+    if (GST_IS_ELEMENT_FACTORY(l->data))
+      n_elements++;
   }
 
-  elements_info->n_elements = elements_array->len;
-  elements_info->elements =
-      (GsElementInfo **)g_array_free(elements_array, FALSE);
+  if (n_elements == 0) {
+    g_list_free(orig_features);
+    return;
+  }
+
+  uint32_t elements_off =
+      AG_ARRAY(a, gs_element_info, n_elements, &elements_info->elements);
+  if (a->failed) {
+    g_list_free(orig_features);
+    return;
+  }
+
+  guint element_idx = 0;
+  for (GList *l = orig_features; l != NULL && !a->failed; l = l->next) {
+    GstPluginFeature *feature = (GstPluginFeature *)l->data;
+    if (!GST_IS_ELEMENT_FACTORY(feature))
+      continue;
+
+    GstElementFactory *factory = GST_ELEMENT_FACTORY(feature);
+    gs_element_info element_info = {0};
+    element_info.longname =
+        ag_str(a, gst_element_factory_get_longname(factory));
+    element_info.class = ag_str(a, gst_element_factory_get_klass(factory));
+    element_info.icon_name =
+        ag_str(a, gst_element_factory_get_icon_name(factory));
+    element_info.name = ag_str(a, gst_plugin_feature_get_name(feature));
+    element_info.description =
+        ag_str(a, gst_element_factory_get_description(factory));
+    element_info.documentation_uri =
+        ag_str(a, gst_element_factory_get_documentation_uri(factory));
+
+    fill_gs_element_pads(a, &element_info, factory);
+    fill_gs_element_options(a, &element_info, factory);
+
+    if (!a->failed && element_idx < n_elements)
+      *AG_AT(a, elements_off, gs_element_info, element_idx) = element_info;
+    element_idx++;
+  }
+
   g_list_free(orig_features);
 }
 
@@ -525,6 +580,40 @@ typedef struct {
   uint32_t  token;
 } PipelineThreadData;
 
+// run_pipeline returns strings, so the generated fn##_complete macro (a flat
+// memcpy for scalar-only results) cannot build the reply. Build an arena with
+// the root struct plus both strings and hand its ownership to the host, which
+// frees it through __aerogel_free_ptr once the reply has been written.
+static void complete_pipeline_output(uint32_t token, const char *output,
+                                     int32_t exit_code, const char *error) {
+  aerogel_arena a;
+  if (!ag_arena_init(&a, (uint32_t)sizeof(gs_pipeline_output) + 256)) {
+    if (__ag_host && __ag_host->async_result)
+      __ag_host->async_result(token, NULL, 0);
+    return;
+  }
+
+  uint32_t root = AG_RESERVE_ROOT(&a, gs_pipeline_output);
+  gs_pipeline_output reply;
+  memset(&reply, 0, sizeof reply);
+  reply.output = ag_str(&a, output ? output : "");
+  reply.exit_code = exit_code;
+  reply.error = ag_str(&a, error ? error : "");
+
+  if (a.failed) {
+    free(a.buf);
+    if (__ag_host && __ag_host->async_result)
+      __ag_host->async_result(token, NULL, 0);
+    return;
+  }
+
+  memcpy(a.buf + root, &reply, sizeof reply);
+  if (__ag_host && __ag_host->async_result)
+    __ag_host->async_result(token, a.buf, a.len);
+  else
+    free(a.buf);
+}
+
 static gpointer pipeline_worker_thread(gpointer ud) {
   PipelineThreadData *td = (PipelineThreadData *)ud;
   uint32_t token = td->token;
@@ -562,26 +651,22 @@ static gpointer pipeline_worker_thread(gpointer ud) {
   GstElement *pipeline = gst_parse_launch(pipeline_str, &err);
   g_free(pipeline_str);
 
-  GsPipelineOutput output;
-  gs_pipeline_output__init(&output);
-
   if (err || !pipeline) {
-    output.exit_code = 1;
-    output.error = g_strdup(err ? err->message : "Failed to create pipeline");
-    if (err) g_error_free(err);
     gst_debug_remove_log_function(pipeline_log_fn);
     stop_log_capture();
     g_set_print_handler(NULL);
     g_set_printerr_handler(NULL);
 
     G_LOCK(log_buf);
-    output.output = g_string_free(g_log_buf, FALSE);
+    gchar *error_output = g_log_buf ? g_string_free(g_log_buf, FALSE) : g_strdup("");
     g_log_buf = NULL;
     G_UNLOCK(log_buf);
 
-    run_pipeline_complete(token, &output);
-    if (output.error) g_free(output.error);
-    if (output.output) g_free(output.output);
+    complete_pipeline_output(token, error_output, 1,
+                             err ? err->message : "Failed to create pipeline");
+    g_free(error_output);
+    if (err) g_error_free(err);
+    if (pipeline) gst_object_unref(pipeline);
     return NULL;
   }
 
@@ -632,63 +717,59 @@ static gpointer pipeline_worker_thread(gpointer ud) {
   gst_object_unref(pipeline);
 
   G_LOCK(log_buf);
-  output.output = g_string_free(g_log_buf, FALSE);
+  gchar *pipeline_output = g_log_buf ? g_string_free(g_log_buf, FALSE) : g_strdup("");
   g_log_buf = NULL;
   G_UNLOCK(log_buf);
 
-  output.exit_code = d.exit_code;
-  output.error = d.error_message ? d.error_message : g_strdup("");
-
-  run_pipeline_complete(token, &output);
-
-  if (output.error) g_free(output.error);
-  if (output.output) g_free(output.output);
+  complete_pipeline_output(token, pipeline_output, d.exit_code,
+                           d.error_message ? d.error_message : "");
+  g_free(pipeline_output);
+  g_free(d.error_message);
   return NULL;
 }
 
-void run_pipeline(GsRunPipelineRequest *request, uint32_t token) {
+void run_pipeline(const gs_run_pipeline_request *request, uint32_t token) {
   if (!gs_init_done) { gst_init(NULL, NULL); gs_init_done = true; }
 
-  if (!request->pipeline || !*request->pipeline) {
-    GsPipelineOutput output;
-    gs_pipeline_output__init(&output);
-    output.exit_code = 1;
-    output.error = g_strdup("Pipeline string is empty");
-    output.output = g_strdup("");
-    run_pipeline_complete(token, &output);
-    g_free(output.error);
-    g_free(output.output);
+  if (!request || request->pipeline.len == 0) {
+    complete_pipeline_output(token, "", 1, "Pipeline string is empty");
+    return;
+  }
+
+  gchar *pipeline_str = g_malloc((gsize)request->pipeline.len + 1);
+  memcpy(pipeline_str, (const char *)request + request->pipeline.off,
+         request->pipeline.len);
+  pipeline_str[request->pipeline.len] = '\0';
+
+  if (!*pipeline_str) {
+    g_free(pipeline_str);
+    complete_pipeline_output(token, "", 1, "Pipeline string is empty");
     return;
   }
 
   PipelineThreadData *td = g_new0(PipelineThreadData, 1);
-  td->pipeline_str = g_strdup(request->pipeline);
+  td->pipeline_str = pipeline_str;
   td->token = token;
 
   GThread *t = g_thread_new("gst-run", pipeline_worker_thread, td);
   g_thread_unref(t);
 }
 
-void stop_pipeline(GsInfo *output) {
+void stop_pipeline(aerogel_arena *a, gs_info *output) {
   G_LOCK(active_loop);
   if (g_active_loop) {
     g_main_loop_quit(g_active_loop);
-    output->version = g_strdup("stopping");
+    output->version = ag_str(a, "stopping");
   } else {
-    output->version = g_strdup("no pipeline running");
+    output->version = ag_str(a, "no pipeline running");
   }
   G_UNLOCK(active_loop);
 }
 
-void get_logs(GsPipelineOutput *output) {
-  gs_pipeline_output__init(output);
+void get_logs(aerogel_arena *a, gs_pipeline_output *output) {
   G_LOCK(log_buf);
-  if (g_log_buf) {
-    output->output = g_strdup(g_log_buf->str);
-  } else {
-    output->output = g_strdup("");
-  }
+  output->output = ag_str(a, g_log_buf ? g_log_buf->str : "");
   G_UNLOCK(log_buf);
-  output->error = g_strdup("");
+  output->error = ag_str(a, "");
   output->exit_code = 0;
 }

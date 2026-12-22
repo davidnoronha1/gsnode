@@ -30,22 +30,24 @@ def process(frame):  # np.ndarray (H, W, 3) BGR uint8
 
 ## Implementation Plan
 
-### 1. `app.proto` — extend schema
+### 1. `native/src/schema.h` — extend schema
 
-```proto
-message gs_script_node {
-  string id   = 1;
-  string code = 2;
-}
+```c
+AEROGEL_MESSAGE(gs_script_node,
+    F(str, id)
+    F(str, code))
 
-message gs_run_pipeline_request {
-  string pipeline                       = 1;  // used unchanged when no scripts
-  repeated string pipeline_segments     = 2;  // sub-pipeline strings split at script nodes
-  repeated gs_script_node script_nodes  = 3;
-}
+AEROGEL_MESSAGE(gs_run_pipeline_request,
+    F(str, pipeline)
+    AS(str, pipeline_segments)
+    A(gs_script_node, script_nodes))
+
 ```
 
-Regenerate: `make build-proto` (runs `protobufjs-cli` → TS, `protoc-c` → C, outputs to `src/proto/types.{js,ts}` and `native/src/app.pb-c.{h,c}`).
+There is no code generation step. The descriptors are emitted from `schema.h`
+by `native/src/exports.c` and published to the browser at handshake.
+
+Mirror the new fields as plain interfaces in `src/types.ts`.
 
 ### 2. `src/editor/logic.ts` — PipelineResult type + buildPipeline
 
@@ -98,10 +100,11 @@ addScriptNode: () => {
 
 ```typescript
 export async function runPipeline(result: PipelineResult): Promise<...> {
-  const request = gs_run_pipeline_request.create(
+  const response = await duck.call(
+    "run_pipeline",
     result.hasScripts
-      ? { pipelineSegments: result.segments, scriptNodes: result.scriptNodes.map(sn => gs_script_node.create(sn)) }
-      : { pipeline: result.pipeline }
+      ? { pipelineSegments: result.segments, scriptNodes: result.scriptNodes }
+      : { pipeline: result.pipeline },
   );
   ...
 }
@@ -122,16 +125,19 @@ Caps: use `video/x-raw,format=BGR` on both appsink and appsrc; bridge reads actu
 
 ### 8. `native/src/api.c` — run_pipeline extension
 
-At the top of `run_pipeline()`, before the existing path:
+At the top of `run_pipeline()`, before the existing path. The request strings
+are `aerogel_str` offsets into the validated input arena and the script list is
+an `aerogel_array` of `gs_script_node` values, so copy them out before handing
+work to the worker thread. The async reply is delivered with
+`complete_pipeline_output(token, captured_output, exit_code, error)`:
 ```c
-if (request->n_script_nodes > 0) {
+if (request->script_nodes.count > 0) {
     // 1. Build JSON string from request->pipeline_segments + request->script_nodes
     // 2. Find bridge.py path relative to working dir
     // 3. popen("python3 native/src/bridge.py", "w") → write JSON → close stdin
     //    + separate read pipe for stdout
     // 4. Capture all output into g_string
-    // 5. Wait for process exit, set output->exit_code
-    output->output = captured_output;
+    // 5. Wait for process exit, then complete_pipeline_output(...)
     return;
 }
 // existing gst_parse_launch path below (unchanged)
@@ -151,9 +157,8 @@ Use `pipe()` + `fork()` + `execvp()` (or `g_spawn_async_with_pipes`) for proper 
 
 | File | Change |
 |------|--------|
-| `app.proto` | Add `gs_script_node`; extend `gs_run_pipeline_request` |
-| `native/src/app.pb-c.{h,c}` | Regenerated |
-| `src/proto/types.{js,ts}` | Regenerated |
+| `native/src/schema.h` | Add `gs_script_node`; extend `gs_run_pipeline_request` |
+| `src/types.ts` | Add plain TS interfaces for the new messages |
 | `src/editor/logic.ts` | `PipelineResult` type; `buildPipeline` handles script nodes; `createScriptNode` |
 | `src/editor/ScriptFlowNode.tsx` | New component |
 | `src/editor/Editor.tsx` | Register `"script"` type; `addScriptNode` in context |
@@ -161,7 +166,7 @@ Use `pipe()` + `fork()` + `execvp()` (or `g_spawn_async_with_pipes`) for proper 
 | `src/App.tsx` | Script button; pass `PipelineResult` to `runPipeline` |
 | `src/App.css` | Script node styles |
 | `native/src/bridge.py` | New Python GStreamer + OpenCV bridge |
-| `native/src/api.c` | Detect `n_script_nodes > 0`, spawn bridge via `g_spawn_async_with_pipes` |
+| `native/src/api.c` | Detect `script_nodes.count > 0`, spawn bridge via `g_spawn_async_with_pipes` |
 
 ## Dependency Check (before running)
 
@@ -173,7 +178,7 @@ If missing: `pip install numpy opencv-python`. `gi.repository.Gst` and `gstreame
 
 ## Verification
 
-1. `make build-proto && make build-native`
+1. `make build-native`
 2. `bun run dev` + `make run`
 3. Click "Script" in toolbar → script node appears on canvas
 4. Add `videotestsrc` → connect to script → add `autovideosink` → connect
