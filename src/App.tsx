@@ -1,3 +1,4 @@
+import { Button, Toolbar } from "@md/ui";
 import { useState, useEffect, useRef } from "preact/hooks"
 import './App.css'
 import { Editor } from './editor/Editor'
@@ -150,31 +151,31 @@ function App() {
 
   return (
     <div class="app-container">
-      <div class="toolbar">
-        <button class="toolbar__btn" onClick={handleGenerate}>Generate</button>
-        <button class="toolbar__btn" onClick={handleSaveScript} disabled={!pipeline} title="Download as shell script">
+      <Toolbar class="toolbar">
+        <Button onClick={handleGenerate}>Generate</Button>
+        <Button onClick={handleSaveScript} disabled={!pipeline} title="Download as shell script">
           Save Script
-        </button>
-        <button class="toolbar__btn toolbar__btn--primary" onClick={handleRun} disabled={isRunning}>
+        </Button>
+        <Button variant="primary" onClick={handleRun} disabled={isRunning}>
           {isRunning ? 'Running…' : '▶ Run'}
-        </button>
+        </Button>
         {isRunning && (
-          <button onClick={handleStop} class="toolbar__btn toolbar__btn--danger">
+          <Button variant="danger" onClick={handleStop}>
             ■ Stop
-          </button>
+          </Button>
         )}
         <span class={`toolbar__pipeline${pipeline ? "" : " toolbar__pipeline--empty"}`}>
           {pipeline || "Canvas is ready — connect pads to build a pipeline"}
         </span>
-        <button
-          class={`toolbar__btn toolbar__btn--toggle${showTerminal ? " toolbar__btn--active" : ""}`}
+        <Button
+          active={showTerminal}
           onClick={() => setShowTerminal((s) => !s)}
           title="Toggle Terminal panel"
         >
           Terminal {isRunning ? '●' : ''}
-        </button>
+        </Button>
         <span class="toolbar__hint">Connect pads to build a pipeline</span>
-      </div>
+      </Toolbar>
       <div class="app-main">
         <Sidebar elements={elements} onAddNode={handleAddNode} editorContext={editorContext} />
         <div class="app-editor-column">
@@ -192,12 +193,12 @@ function App() {
                   )}
                 </div>
                 <div class="terminal-panel__actions">
-                  <button class="terminal-panel__btn" onClick={handleClearTerminal} title="Clear terminal logs">
+                  <Button variant="ghost" onClick={handleClearTerminal} title="Clear terminal logs">
                     Clear
-                  </button>
-                  <button class="terminal-panel__btn" onClick={() => setShowTerminal(false)} title="Hide terminal">
+                  </Button>
+                  <Button variant="ghost" onClick={() => setShowTerminal(false)} title="Hide terminal">
                     ✕
-                  </button>
+                  </Button>
                 </div>
               </div>
               <div class="terminal-panel__body">

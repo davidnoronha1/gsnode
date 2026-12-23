@@ -1,3 +1,4 @@
+import { Input, TreeBranch as UiTreeBranch } from "@md/ui";
 import { useState, useMemo } from "preact/hooks";
 import type { GsElementInfo } from "../types";
 import { type EditorContext } from "../editor/logic";
@@ -43,34 +44,30 @@ interface TreeBranchProps {
 function TreeBranch({ label, node, path, expandedPaths, onToggle, onAddNode }: TreeBranchProps) {
   const isExpanded = expandedPaths.has(path);
   return (
-    <div class="tree-branch">
-      <button class="tree-branch__toggle" onClick={() => onToggle(path)}>
-        <span class={`tree-branch__chevron${isExpanded ? " tree-branch__chevron--open" : ""}`}>▶</span>
-        <span class="tree-branch__label">{label}</span>
-        <span class="tree-branch__count">{countElements(node)}</span>
-      </button>
-      {isExpanded && (
-        <div class="tree-branch__children">
-          {Object.keys(node.children).sort().map((key) => (
-            <TreeBranch
-              key={key}
-              label={key}
-              node={node.children[key]}
-              path={`${path}/${key}`}
-              expandedPaths={expandedPaths}
-              onToggle={onToggle}
-              onAddNode={onAddNode}
-            />
-          ))}
-          {node.elements.map((el) => (
-            <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
-              <div class="element-item__name">{el.name}</div>
-              <div class="element-item__class">{el.class}</div>
-            </div>
-          ))}
+    <UiTreeBranch
+      label={label}
+      expanded={isExpanded}
+      onToggle={() => onToggle(path)}
+      badge={<span class="tree-branch__count">{countElements(node)}</span>}
+    >
+      {Object.keys(node.children).sort().map((key) => (
+        <TreeBranch
+          key={key}
+          label={key}
+          node={node.children[key]}
+          path={`${path}/${key}`}
+          expandedPaths={expandedPaths}
+          onToggle={onToggle}
+          onAddNode={onAddNode}
+        />
+      ))}
+      {node.elements.map((el) => (
+        <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
+          <div class="element-item__name">{el.name}</div>
+          <div class="element-item__class">{el.class}</div>
         </div>
-      )}
-    </div>
+      ))}
+    </UiTreeBranch>
   );
 }
 
@@ -196,7 +193,7 @@ export function Sidebar({ elements, onAddNode, editorContext }: SidebarProps) {
         <ScreenRecordPreset editorContext={editorContext} elements={elements} />
       </div>
 
-      <input
+      <Input
         type="text"
         placeholder="Search..."
         value={filter}

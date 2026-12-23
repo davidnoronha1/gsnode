@@ -1,3 +1,4 @@
+import { Button, Dialog } from "@md/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   addEdge,
@@ -229,35 +230,38 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
         <Controls />
       </ReactFlow>
 
-      {pendingConn && (
-        <div class="converter-dialog-backdrop" onClick={() => setPendingConn(null)}>
-          <div class="converter-dialog" onClick={(e) => e.stopPropagation()}>
-            <div class="converter-dialog__title">Incompatible Caps</div>
+      <Dialog
+        open={pendingConn !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingConn(null);
+        }}
+        title="Incompatible Caps"
+        class="converter-dialog"
+      >
+        {pendingConn && (
+          <>
             <div class="converter-dialog__reason">{pendingConn.reason}</div>
             {pendingConn.converters.length > 0 && (
               <>
                 <div class="converter-dialog__label">Insert converter</div>
                 <div class="converter-dialog__suggestions">
-                  <button class="converter-dialog__suggestion" onClick={insertConverters}>
+                  <Button variant="primary" onClick={insertConverters}>
                     {pendingConn.converters.map((el) => el.name).join(" + ")}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
-            <div class="converter-dialog__actions">
-              <button
-                class="converter-dialog__connect-anyway"
-                onClick={() => { commitConnection(pendingConn.connection); setPendingConn(null); }}
-              >
+            <div class="ui-modal-buttons">
+              <Button onClick={() => { commitConnection(pendingConn.connection); setPendingConn(null); }}>
                 Connect anyway
-              </button>
-              <button class="converter-dialog__cancel" onClick={() => setPendingConn(null)}>
+              </Button>
+              <Button variant="danger" onClick={() => setPendingConn(null)}>
                 Cancel
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Dialog>
     </div>
   );
 }
