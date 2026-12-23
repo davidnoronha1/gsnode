@@ -18,7 +18,7 @@ GSNode is a visual, node-based GStreamer pipeline editor, element inspector, and
 
 ```mermaid
 flowchart TD
-    subgraph Frontend ["Web UI (React + ReactFlow)"]
+    subgraph Frontend ["Web UI (Preact + React Flow)"]
         Canvas["Node Graph Canvas"]
         GstService["gst.ts Service"]
         Terminal["Web Log Terminal"]
@@ -54,7 +54,7 @@ flowchart TD
 
 ### Standalone Production Binary
 
-To compile the native GStreamer shared library, bundle the React frontend, and build the standalone Aerogel binary:
+To compile the native GStreamer shared library, bundle the Preact frontend, and build the standalone Aerogel binary:
 
 ```bash
 make -C gsnode package

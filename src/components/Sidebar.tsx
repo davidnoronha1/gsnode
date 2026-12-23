@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "preact/hooks";
 import type { GsElementInfo } from "../types";
 import { getGStreamerElements } from "../services/gst";
 import { type EditorContext } from "../editor/logic";
@@ -43,14 +43,14 @@ interface TreeBranchProps {
 function TreeBranch({ label, node, path, expandedPaths, onToggle, onAddNode }: TreeBranchProps) {
   const isExpanded = expandedPaths.has(path);
   return (
-    <div className="tree-branch">
-      <button className="tree-branch__toggle" onClick={() => onToggle(path)}>
-        <span className={`tree-branch__chevron${isExpanded ? " tree-branch__chevron--open" : ""}`}>▶</span>
-        <span className="tree-branch__label">{label}</span>
-        <span className="tree-branch__count">{countElements(node)}</span>
+    <div class="tree-branch">
+      <button class="tree-branch__toggle" onClick={() => onToggle(path)}>
+        <span class={`tree-branch__chevron${isExpanded ? " tree-branch__chevron--open" : ""}`}>▶</span>
+        <span class="tree-branch__label">{label}</span>
+        <span class="tree-branch__count">{countElements(node)}</span>
       </button>
       {isExpanded && (
-        <div className="tree-branch__children">
+        <div class="tree-branch__children">
           {Object.keys(node.children).sort().map((key) => (
             <TreeBranch
               key={key}
@@ -63,9 +63,9 @@ function TreeBranch({ label, node, path, expandedPaths, onToggle, onAddNode }: T
             />
           ))}
           {node.elements.map((el) => (
-            <div key={el.name} className="element-item" onClick={() => onAddNode(el)}>
-              <div className="element-item__name">{el.name}</div>
-              <div className="element-item__class">{el.class}</div>
+            <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
+              <div class="element-item__name">{el.name}</div>
+              <div class="element-item__class">{el.class}</div>
             </div>
           ))}
         </div>
@@ -114,15 +114,15 @@ function ScreenRecordPreset({ editorContext, elements }: { editorContext: Editor
   };
 
   return (
-    <div className="preset-card">
-      <button className="preset-card__toggle" onClick={() => setOpen((o) => !o)}>
-        <span className={`tree-branch__chevron${open ? " tree-branch__chevron--open" : ""}`}>▶</span>
+    <div class="preset-card">
+      <button class="preset-card__toggle" onClick={() => setOpen((o) => !o)}>
+        <span class={`tree-branch__chevron${open ? " tree-branch__chevron--open" : ""}`}>▶</span>
         Screen Recording
       </button>
       {open && (
-        <div className="preset-card__body nodrag nopan">
-          <label className="preset-card__label">Capture mode</label>
-          <select className="gst-node__prop-input" value={mode} onChange={(e) => setMode(e.target.value as CaptureMode)}>
+        <div class="preset-card__body nodrag nopan">
+          <label class="preset-card__label">Capture mode</label>
+          <select class="gst-node__prop-input" value={mode} onChange={(e) => setMode(e.currentTarget.value as CaptureMode)}>
             <option value="fullscreen">Full screen</option>
             <option value="window">Window (by XID)</option>
             <option value="region">Region</option>
@@ -130,25 +130,25 @@ function ScreenRecordPreset({ editorContext, elements }: { editorContext: Editor
 
           {mode === "window" && (
             <>
-              <label className="preset-card__label">Window XID</label>
-              <input className="gst-node__prop-input" value={windowId} onChange={(e) => setWindowId(e.target.value)} placeholder="e.g. 0x1234abcd" />
+              <label class="preset-card__label">Window XID</label>
+              <input class="gst-node__prop-input" value={windowId} onInput={(e) => setWindowId(e.currentTarget.value)} placeholder="e.g. 0x1234abcd" />
             </>
           )}
           {mode === "region" && (
-            <div className="preset-card__coords">
+            <div class="preset-card__coords">
               {[["startx", sx, setSx], ["starty", sy, setSy], ["endx", ex, setEx], ["endy", ey, setEy]].map(([lbl, val, set]) => (
-                <div key={lbl as string} className="preset-card__coord">
-                  <label className="preset-card__label">{lbl as string}</label>
-                  <input className="gst-node__prop-input" value={val as string} onChange={(e) => (set as (v: string) => void)(e.target.value)} />
+                <div key={lbl as string} class="preset-card__coord">
+                  <label class="preset-card__label">{lbl as string}</label>
+                  <input class="gst-node__prop-input" value={val as string} onInput={(e) => (set as (v: string) => void)(e.currentTarget.value)} />
                 </div>
               ))}
             </div>
           )}
 
-          <label className="preset-card__label">Output file</label>
-          <input className="gst-node__prop-input" value={output} onChange={(e) => setOutput(e.target.value)} placeholder="recording.mp4" />
+          <label class="preset-card__label">Output file</label>
+          <input class="gst-node__prop-input" value={output} onInput={(e) => setOutput(e.currentTarget.value)} placeholder="recording.mp4" />
 
-          <button className="preset-card__add" onClick={add}>Add to canvas</button>
+          <button class="preset-card__add" onClick={add}>Add to canvas</button>
         </div>
       )}
     </div>
@@ -191,11 +191,11 @@ export function Sidebar({ onAddNode, editorContext }: SidebarProps) {
   const isSearching = filter.trim() !== "";
 
   return (
-    <div className="sidebar">
+    <div class="sidebar">
       <h3>Elements</h3>
 
-      <div className="sidebar__presets">
-        <div className="sidebar__presets-label">Presets</div>
+      <div class="sidebar__presets">
+        <div class="sidebar__presets-label">Presets</div>
         <ScreenRecordPreset editorContext={editorContext} elements={elements} />
       </div>
 
@@ -203,18 +203,18 @@ export function Sidebar({ onAddNode, editorContext }: SidebarProps) {
         type="text"
         placeholder="Search..."
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        className="sidebar__search"
+        onInput={(e) => setFilter(e.currentTarget.value)}
+        class="sidebar__search"
       />
-      <div className="sidebar__content">
+      <div class="sidebar__content">
         {isSearching
           ? Object.keys(groupedElements).sort().map((cat) => (
               <div key={cat}>
-                <div className="sidebar__category">{cat}</div>
+                <div class="sidebar__category">{cat}</div>
                 {groupedElements[cat].map((el) => (
-                  <div key={el.name} className="element-item" onClick={() => onAddNode(el)}>
-                    <div className="element-item__name">{el.name}</div>
-                    <div className="element-item__class">{el.class}</div>
+                  <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
+                    <div class="element-item__name">{el.name}</div>
+                    <div class="element-item__class">{el.class}</div>
                   </div>
                 ))}
               </div>

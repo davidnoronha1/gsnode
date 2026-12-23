@@ -24,7 +24,6 @@ export interface EditorContext {
   addGsNode: (element: GsElementInfo) => void;
   loadPreset: (nodes: PresetNodeSpec[], edges: Array<[number, number]>) => void;
   generatePipeline: () => string;
-  clear: () => void;
 }
 
 export function createFlowNode(element: GsElementInfo, position: XYPosition): FlowNode {

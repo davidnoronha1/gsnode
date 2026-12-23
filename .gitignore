@@ -1,0 +1,6 @@
+node_modules/
+dist/
+/gsnode-package*
+/native/.zig-cache/
+/native/libnative.*
+/native/native.dll

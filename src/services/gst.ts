@@ -9,14 +9,12 @@ import type {
 /** A field view over an arena message: camelCase getters, read on access.
  *  Untyped at compile time because the field set comes from the descriptor the
  *  native library publishes at runtime. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MessageView = Record<string, any>;
 
 interface AerogelBridge {
   ready?: Promise<unknown>;
   call(name: string, input?: Record<string, unknown>): Promise<MessageView>;
   onMessage(topic: string, cb: (data: Uint8Array) => void): () => void;
-  _messageHandlers?: Map<string, Set<unknown>>;
 }
 
 declare global {
@@ -121,18 +119,5 @@ export async function stopPipeline(): Promise<void> {
 export async function onPipelineLog(callback: (logText: string) => void): Promise<() => void> {
   const duck = await getDuck();
   const decoder = new TextDecoder();
-  console.log("[gsnode] subscribed to pipeline_log");
-  const unsub = duck.onMessage("pipeline_log", (data: Uint8Array) => {
-    const text = decoder.decode(data);
-    console.log("[gsnode] pipeline_log chunk len", data.length, "text:", text.slice(0, 300).replaceAll("\x1b", "\\x1b"));
-    callback(text);
-  });
-  console.log("[gsnode] onPipelineLog handler registered, total handlers:", duck._messageHandlers?.get("pipeline_log")?.size ?? 0);
-  return unsub;
-}
-
-export async function getLogs(): Promise<string> {
-  const duck = await getDuck();
-  const result = await duck.call("get_logs");
-  return result.output || "";
+  return duck.onMessage("pipeline_log", (data) => callback(decoder.decode(data)));
 }

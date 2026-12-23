@@ -1,15 +1,6 @@
 // Plain frontend types for messages produced by native/src/schema.h. The native
 // library publishes the wire layout at runtime; gst.ts converts lazy arena views
-// into these React-friendly objects.
-
-export interface GsInfo {
-  version: string;
-}
-
-export interface GsCapabilityField {
-  key: string;
-  value: string;
-}
+// into these plain objects.
 
 export interface GsCapability {
   name: string;
@@ -47,14 +38,6 @@ export interface GsElementInfo {
   inputPads: GsPadInfo[];
   outputPads: GsPadInfo[];
   options: GsOptionInfo[];
-}
-
-export interface GsElementsInfo {
-  elements: GsElementInfo[];
-}
-
-export interface GsRunPipelineRequest {
-  pipeline: string;
 }
 
 export interface GsPipelineOutput {

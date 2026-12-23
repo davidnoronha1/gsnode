@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from "preact/hooks"
 import './App.css'
 import { Editor } from './editor/Editor'
 import { Sidebar } from './components/Sidebar'
@@ -146,64 +146,64 @@ function App() {
   };
 
   return (
-    <div className="app-container">
-      <div className="toolbar">
-        <button className="toolbar__btn" onClick={handleGenerate}>Generate</button>
-        <button className="toolbar__btn" onClick={handleSaveScript} disabled={!pipeline} title="Download as shell script">
+    <div class="app-container">
+      <div class="toolbar">
+        <button class="toolbar__btn" onClick={handleGenerate}>Generate</button>
+        <button class="toolbar__btn" onClick={handleSaveScript} disabled={!pipeline} title="Download as shell script">
           Save Script
         </button>
-        <button className="toolbar__btn toolbar__btn--primary" onClick={handleRun} disabled={isRunning}>
+        <button class="toolbar__btn toolbar__btn--primary" onClick={handleRun} disabled={isRunning}>
           {isRunning ? 'Running…' : '▶ Run'}
         </button>
         {isRunning && (
-          <button onClick={handleStop} className="toolbar__btn toolbar__btn--danger">
+          <button onClick={handleStop} class="toolbar__btn toolbar__btn--danger">
             ■ Stop
           </button>
         )}
-        <span className={`toolbar__pipeline${pipeline ? "" : " toolbar__pipeline--empty"}`}>
+        <span class={`toolbar__pipeline${pipeline ? "" : " toolbar__pipeline--empty"}`}>
           {pipeline || "Canvas is ready — connect pads to build a pipeline"}
         </span>
         <button
-          className={`toolbar__btn toolbar__btn--toggle${showTerminal ? " toolbar__btn--active" : ""}`}
+          class={`toolbar__btn toolbar__btn--toggle${showTerminal ? " toolbar__btn--active" : ""}`}
           onClick={() => setShowTerminal((s) => !s)}
           title="Toggle Terminal panel"
         >
           Terminal {isRunning ? '●' : ''}
         </button>
-        <span className="toolbar__hint">Connect pads to build a pipeline</span>
+        <span class="toolbar__hint">Connect pads to build a pipeline</span>
       </div>
-      <div className="app-main">
+      <div class="app-main">
         <Sidebar onAddNode={handleAddNode} editorContext={editorContext} />
-        <div className="app-editor-column">
+        <div class="app-editor-column">
           <Editor onReady={setEditorContext} />
           {showTerminal && (
-            <div className="terminal-panel">
-              <div className="terminal-panel__header">
-                <div className="terminal-panel__title">
-                  <span className="terminal-panel__icon">❯_</span>
+            <div class="terminal-panel">
+              <div class="terminal-panel__header">
+                <div class="terminal-panel__title">
+                  <span class="terminal-panel__icon">❯_</span>
                   <span>Pipeline Logs & Terminal</span>
                   {isRunning ? (
-                    <span className="terminal-panel__status terminal-panel__status--running">● LIVE</span>
+                    <span class="terminal-panel__status terminal-panel__status--running">● LIVE</span>
                   ) : (
-                    <span className="terminal-panel__status">IDLE</span>
+                    <span class="terminal-panel__status">IDLE</span>
                   )}
                 </div>
-                <div className="terminal-panel__actions">
-                  <button className="terminal-panel__btn" onClick={handleClearTerminal} title="Clear terminal logs">
+                <div class="terminal-panel__actions">
+                  <button class="terminal-panel__btn" onClick={handleClearTerminal} title="Clear terminal logs">
                     Clear
                   </button>
-                  <button className="terminal-panel__btn" onClick={() => setShowTerminal(false)} title="Hide terminal">
+                  <button class="terminal-panel__btn" onClick={() => setShowTerminal(false)} title="Hide terminal">
                     ✕
                   </button>
                 </div>
               </div>
-              <div className="terminal-panel__body">
-                {error && <div className="debug-panel__error"><strong>Error:</strong> {error}</div>}
-                <pre className="terminal-panel__output">
+              <div class="terminal-panel__body">
+                {error && <div class="debug-panel__error"><strong>Error:</strong> {error}</div>}
+                <pre class="terminal-panel__output">
                   {debugOutput ? (
                     <span dangerouslySetInnerHTML={{ __html: ansiToHtml(debugOutput) }} />
                   ) : (
-                    <span className="terminal-panel__placeholder">No active pipeline logs. Click ▶ Run to execute.</span>
+                    <span class="terminal-panel__placeholder">No active pipeline logs. Click ▶ Run to execute.</span>
                   )}
                   <div ref={terminalEndRef} />
                 </pre>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   addEdge,
   Background,
@@ -197,7 +197,6 @@ function FlowCanvas({ onReady }: EditorProps) {
       requestAnimationFrame(() => { void reactFlow.fitView({ padding: 0.2, duration: 250 }); });
     },
     generatePipeline: () => buildPipeline(nodesRef.current, edgesRef.current),
-    clear: () => { setNodes([]); setEdges([]); },
   }), [reactFlow, setEdges, setNodes]);
 
   useEffect(() => {
@@ -212,7 +211,7 @@ function FlowCanvas({ onReady }: EditorProps) {
   }, [nodes.length, reactFlow]);
 
   return (
-    <div className="editor-shell">
+    <div class="editor-shell">
       <ReactFlow
         colorMode="dark"
         nodes={nodes}
@@ -233,30 +232,30 @@ function FlowCanvas({ onReady }: EditorProps) {
       </ReactFlow>
 
       {pendingConn && (
-        <div className="converter-dialog-backdrop" onClick={() => setPendingConn(null)}>
-          <div className="converter-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="converter-dialog__title">Incompatible Caps</div>
-            <div className="converter-dialog__reason">{pendingConn.reason}</div>
+        <div class="converter-dialog-backdrop" onClick={() => setPendingConn(null)}>
+          <div class="converter-dialog" onClick={(e) => e.stopPropagation()}>
+            <div class="converter-dialog__title">Incompatible Caps</div>
+            <div class="converter-dialog__reason">{pendingConn.reason}</div>
             {pendingConn.suggestions.length > 0 && (
               <>
-                <div className="converter-dialog__label">Insert converter</div>
-                <div className="converter-dialog__suggestions">
+                <div class="converter-dialog__label">Insert converter</div>
+                <div class="converter-dialog__suggestions">
                   {pendingConn.suggestions.map((s) => (
-                    <button key={s} className="converter-dialog__suggestion" onClick={() => insertConverter(s)}>
+                    <button key={s} class="converter-dialog__suggestion" onClick={() => insertConverter(s)}>
                       {s}
                     </button>
                   ))}
                 </div>
               </>
             )}
-            <div className="converter-dialog__actions">
+            <div class="converter-dialog__actions">
               <button
-                className="converter-dialog__connect-anyway"
+                class="converter-dialog__connect-anyway"
                 onClick={() => { commitConnection(pendingConn.connection); setPendingConn(null); }}
               >
                 Connect anyway
               </button>
-              <button className="converter-dialog__cancel" onClick={() => setPendingConn(null)}>
+              <button class="converter-dialog__cancel" onClick={() => setPendingConn(null)}>
                 Cancel
               </button>
             </div>

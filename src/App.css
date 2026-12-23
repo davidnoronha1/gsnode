@@ -259,13 +259,6 @@
 	letter-spacing: 0.05em;
 }
 
-.gst-node__description {
-	margin-bottom: 10px;
-	font-size: 12px;
-	line-height: 1.4;
-	color: #a1a1aa;
-}
-
 .gst-node__pads {
 	display: grid;
 	grid-template-columns: 1fr 1fr;

@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import preact from "@preact/preset-vite";
+import { defineConfig } from "vite";
 
-// https://vite.dev/config/
+// The preset also aliases react and react-dom to preact/compat, for @xyflow/react.
 export default defineConfig({
-  plugins: [react()],
-})
+  plugins: [preact()],
+});
