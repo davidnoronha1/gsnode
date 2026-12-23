@@ -24,18 +24,17 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
   const [propsOpen, setPropsOpen] = useState(false);
   const { updateNodeData } = useReactFlow<FlowNode>();
   // Edited here and copied to the node data. Under Preact, `data` comes back from xyflow a frame
-  // or two late; an input showing that would lose keys when typing fast.
+  // or two late; an input showing that would lose keys when typing fast. A property the user
+  // cleared stays here as "", so its input is empty rather than back at the default.
   const [properties, setProperties] = useState(data.properties);
 
-  const getPropertyValue = (key: string) => properties.find((p) => p.key === key)?.value ?? "";
+  const defaultValue = (key: string) => options.find((o) => o.name === key)?.defaultValue ?? "";
 
-  const handlePropertyChange = (key: string, value: string, defaultValue: string) => {
-    const newProps: NodeProperty[] = properties.filter((p) => p.key !== key);
-    if (value !== "" && value !== defaultValue) {
-      newProps.push({ key, value });
-    }
+  const handlePropertyChange = (key: string, value: string) => {
+    const newProps: NodeProperty[] = [...properties.filter((p) => p.key !== key), { key, value }];
     setProperties(newProps);
-    updateNodeData(id, { properties: newProps });
+    // The pipeline only gets what differs from the defaults.
+    updateNodeData(id, { properties: newProps.filter((p) => p.value !== "" && p.value !== defaultValue(p.key)) });
   };
 
   const inputHandles = inputs.flatMap((pad) =>
@@ -102,9 +101,8 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
             <div class="gst-node__props-list nodrag nopan">
               {options.map((opt) => {
                 const key = opt.name ?? "";
-                const currentVal = getPropertyValue(key);
-                const defaultVal = opt.defaultValue ?? "";
-                const displayVal = currentVal !== "" ? currentVal : defaultVal;
+                const defaultVal = defaultValue(key);
+                const displayVal = properties.find((p) => p.key === key)?.value ?? defaultVal;
                 return (
                   <div key={key} class="gst-node__prop-row">
                     <label class="gst-node__prop-label" title={opt.blurb ?? ""}>
@@ -114,7 +112,7 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
                       <select
                         class="gst-node__prop-input nodrag"
                         value={displayVal}
-                        onChange={(e) => handlePropertyChange(key, e.currentTarget.value, defaultVal)}
+                        onChange={(e) => handlePropertyChange(key, e.currentTarget.value)}
                       >
                         {opt.enumValues.map((v) => (
                           <option key={v} value={v}>{v}</option>
@@ -126,7 +124,7 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
                         type="text"
                         value={displayVal}
                         placeholder={defaultVal || "—"}
-                        onInput={(e) => handlePropertyChange(key, e.currentTarget.value, defaultVal)}
+                        onInput={(e) => handlePropertyChange(key, e.currentTarget.value)}
                       />
                     )}
                   </div>
