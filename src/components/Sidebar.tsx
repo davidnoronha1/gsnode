@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from "preact/hooks";
+import { useState, useMemo } from "preact/hooks";
 import type { GsElementInfo } from "../types";
-import { getGStreamerElements } from "../services/gst";
 import { type EditorContext } from "../editor/logic";
 
 interface SidebarProps {
+  elements: GsElementInfo[];
   onAddNode: (element: GsElementInfo) => void;
   editorContext: EditorContext | null;
 }
@@ -157,12 +157,9 @@ function ScreenRecordPreset({ editorContext, elements }: { editorContext: Editor
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
 
-export function Sidebar({ onAddNode, editorContext }: SidebarProps) {
-  const [elements, setElements] = useState<GsElementInfo[]>([]);
+export function Sidebar({ elements, onAddNode, editorContext }: SidebarProps) {
   const [filter, setFilter] = useState("");
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => { getGStreamerElements().then(setElements); }, []);
 
   const tree = useMemo(() => buildTree(elements), [elements]);
 

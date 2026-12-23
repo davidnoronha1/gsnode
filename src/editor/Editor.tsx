@@ -17,13 +17,12 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { findCapsMismatch } from "./caps";
 import { GStreamerFlowNode } from "./GStreamerFlowNode.tsx";
 import {
   buildPipeline,
-  capsAreCompatible,
   createFlowNode,
   findPadForHandle,
-  getCapMediaType,
   instantiatePadId,
   isRequestPad,
   type EditorContext,
@@ -40,34 +39,24 @@ function firstPadId(pads: GsPadInfo[]): string | null {
 }
 
 interface EditorProps {
+  elements: GsElementInfo[];
   onReady: (context: EditorContext | null) => void;
 }
 
 type PendingConn = {
   connection: Connection;
   reason: string;
-  suggestions: string[];
+  converters: GsElementInfo[];
 };
+
+// From one node to the next, enough for a node and its connection.
+const COLUMN_WIDTH = 320;
 
 const nodeTypes: NodeTypes = {
   gstreamer: GStreamerFlowNode,
 };
 
-function makeConverterElement(name: string): GsElementInfo {
-  return {
-    name,
-    longname: name,
-    class: "Converter",
-    iconName: "",
-    description: "",
-    documentationUri: "",
-    inputPads: [],
-    outputPads: [],
-    options: [],
-  };
-}
-
-function FlowCanvas({ onReady }: EditorProps) {
+function FlowCanvas({ elements, onReady }: EditorProps) {
   const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>([]);
   const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>([]);
   const [pendingConn, setPendingConn] = useState<PendingConn | null>(null);
@@ -120,47 +109,56 @@ function FlowCanvas({ onReady }: EditorProps) {
     const srcPad = findPadForHandle(srcNode.data.elementInfo.outputPads ?? [], connection.sourceHandle ?? "");
     const tgtPad = findPadForHandle(tgtNode.data.elementInfo.inputPads ?? [], connection.targetHandle ?? "");
 
-    const srcCaps = srcPad?.caps ?? [];
-    const tgtCaps = tgtPad?.caps ?? [];
+    const mismatch = findCapsMismatch(srcPad?.caps ?? [], tgtPad?.caps ?? []);
+    if (!mismatch) { commitConnection(connection); return; }
 
-    if (capsAreCompatible(srcCaps, tgtCaps)) { commitConnection(connection); return; }
-
-    const srcType = getCapMediaType(srcCaps);
-    const tgtType = getCapMediaType(tgtCaps);
-    const suggestions =
-      srcType === tgtType
-        ? srcType === "video" ? ["videoconvert", "videoscale", "videorate"]
-        : srcType === "audio" ? ["audioconvert", "audioresample"]
-        : []
-      : [];
-
+    const converters = mismatch.converters.map((name) => elements.find((el) => el.name === name));
     setPendingConn({
       connection,
-      reason: `${srcCaps[0]?.name ?? "unknown"} → ${tgtCaps[0]?.name ?? "unknown"}`,
-      suggestions,
+      reason: mismatch.reason,
+      // Only useful if GStreamer has all of them installed.
+      converters: converters.every((el) => el !== undefined) ? converters : [],
     });
-  }, [commitConnection]);
+  }, [commitConnection, elements]);
 
-  const insertConverter = useCallback((name: string) => {
+  const insertConverters = useCallback(() => {
     if (!pendingConn) return;
-    const { connection } = pendingConn;
+    setPendingConn(null);
+    const { connection, converters } = pendingConn;
     const srcNode = nodesRef.current.find((n) => n.id === connection.source);
     const tgtNode = nodesRef.current.find((n) => n.id === connection.target);
-    if (!srcNode || !tgtNode) { setPendingConn(null); return; }
+    if (!srcNode || !tgtNode) return;
 
-    const pos = {
-      x: (srcNode.position.x + tgtNode.position.x) / 2,
-      y: (srcNode.position.y + tgtNode.position.y) / 2,
-    };
-    const conv = createFlowNode(makeConverterElement(name), pos);
+    // Spread them evenly between the two nodes, first moving the target and what is right of it
+    // along if there is no room.
+    const steps = converters.length + 1;
+    const from = srcNode.position;
+    const to = tgtNode.position;
+    const shift = Math.max(0, COLUMN_WIDTH * steps - (to.x - from.x));
+    const added = converters.map((element, i) =>
+      createFlowNode(element, {
+        x: from.x + ((to.x + shift - from.x) * (i + 1)) / steps,
+        y: from.y + ((to.y - from.y) * (i + 1)) / steps,
+      }),
+    );
+    setNodes((nds) => [
+      ...nds.map((n) =>
+        n.id !== srcNode.id && n.position.x >= to.x
+          ? { ...n, position: { ...n.position, x: n.position.x + shift } }
+          : n,
+      ),
+      ...added,
+    ]);
 
-    setNodes((nds) => [...nds, conv]);
-    setEdges((cur) => {
-      const e1 = addEdge({ source: connection.source!, target: conv.id, sourceHandle: connection.sourceHandle, targetHandle: null, animated: true }, cur);
-      return addEdge({ source: conv.id, target: connection.target!, sourceHandle: null, targetHandle: connection.targetHandle, animated: true }, e1);
-    });
-    setPendingConn(null);
-  }, [pendingConn, setNodes, setEdges]);
+    let { source, sourceHandle } = connection;
+    for (const node of added) {
+      const { inputPads, outputPads } = node.data.elementInfo;
+      commitConnection({ source, sourceHandle, target: node.id, targetHandle: firstPadId(inputPads) });
+      source = node.id;
+      sourceHandle = firstPadId(outputPads);
+    }
+    commitConnection({ ...connection, source, sourceHandle });
+  }, [pendingConn, setNodes, commitConnection]);
 
   const editorContext = useMemo<EditorContext>(() => ({
     addGsNode: (element: GsElementInfo) => {
@@ -236,15 +234,13 @@ function FlowCanvas({ onReady }: EditorProps) {
           <div class="converter-dialog" onClick={(e) => e.stopPropagation()}>
             <div class="converter-dialog__title">Incompatible Caps</div>
             <div class="converter-dialog__reason">{pendingConn.reason}</div>
-            {pendingConn.suggestions.length > 0 && (
+            {pendingConn.converters.length > 0 && (
               <>
                 <div class="converter-dialog__label">Insert converter</div>
                 <div class="converter-dialog__suggestions">
-                  {pendingConn.suggestions.map((s) => (
-                    <button key={s} class="converter-dialog__suggestion" onClick={() => insertConverter(s)}>
-                      {s}
-                    </button>
-                  ))}
+                  <button class="converter-dialog__suggestion" onClick={insertConverters}>
+                    {pendingConn.converters.map((el) => el.name).join(" + ")}
+                  </button>
                 </div>
               </>
             )}
@@ -266,10 +262,10 @@ function FlowCanvas({ onReady }: EditorProps) {
   );
 }
 
-export function Editor({ onReady }: EditorProps) {
+export function Editor(props: EditorProps) {
   return (
     <ReactFlowProvider>
-      <FlowCanvas onReady={onReady} />
+      <FlowCanvas {...props} />
     </ReactFlowProvider>
   );
 }

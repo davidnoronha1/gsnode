@@ -3,7 +3,7 @@ import './App.css'
 import { Editor } from './editor/Editor'
 import { Sidebar } from './components/Sidebar'
 import { type GsElementInfo } from './types';
-import { runPipeline, stopPipeline, onPipelineLog } from './services/gst';
+import { getGStreamerElements, runPipeline, stopPipeline, onPipelineLog } from './services/gst';
 import { type EditorContext } from './editor/logic';
 
 function ansiToHtml(input: string): string {
@@ -25,6 +25,7 @@ function ansiToHtml(input: string): string {
 }
 
 function App() {
+  const [elements, setElements] = useState<GsElementInfo[]>([]);
   const [editorContext, setEditorContext] = useState<EditorContext | null>(null);
   const [pipeline, setPipeline] = useState("");
   const [debugOutput, setDebugOutput] = useState("");
@@ -32,6 +33,8 @@ function App() {
   const [error, setError] = useState("");
   const [showTerminal, setShowTerminal] = useState(true);
   const terminalEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { getGStreamerElements().then(setElements); }, []);
 
   const hasLiveRef = useRef(false);
   useEffect(() => {
@@ -173,9 +176,9 @@ function App() {
         <span class="toolbar__hint">Connect pads to build a pipeline</span>
       </div>
       <div class="app-main">
-        <Sidebar onAddNode={handleAddNode} editorContext={editorContext} />
+        <Sidebar elements={elements} onAddNode={handleAddNode} editorContext={editorContext} />
         <div class="app-editor-column">
-          <Editor onReady={setEditorContext} />
+          <Editor elements={elements} onReady={setEditorContext} />
           {showTerminal && (
             <div class="terminal-panel">
               <div class="terminal-panel__header">

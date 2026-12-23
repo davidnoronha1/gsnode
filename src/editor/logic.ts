@@ -1,5 +1,5 @@
 import { type Edge, type Node, type XYPosition } from "@xyflow/react";
-import type { GsCapability, GsElementInfo, GsPadInfo } from "../types";
+import type { GsElementInfo, GsPadInfo } from "../types";
 
 export type NodeProperty = {
   key: string;
@@ -37,26 +37,6 @@ export function createFlowNode(element: GsElementInfo, position: XYPosition): Fl
       instancePads: {},
     },
   };
-}
-
-// ── Cap compatibility ─────────────────────────────────────────────────────────
-
-export function getCapMediaType(caps: GsCapability[] | null | undefined): string | null {
-  if (!caps || caps.length === 0) return null;
-  const name = caps[0].name;
-  if (!name) return null;
-  return name.split("/")[0]; // "video/x-raw" → "video"
-}
-
-export function capsAreCompatible(
-  srcCaps: GsCapability[] | null | undefined,
-  sinkCaps: GsCapability[] | null | undefined,
-): boolean {
-  const srcType = getCapMediaType(srcCaps);
-  const sinkType = getCapMediaType(sinkCaps);
-  // Either side is ANY (empty caps) → compatible
-  if (!srcType || !sinkType) return true;
-  return srcType === sinkType;
 }
 
 // ── Pad utilities ─────────────────────────────────────────────────────────────
