@@ -1,4 +1,4 @@
-.PHONY: build build-native build-frontend run run-firefox run-dist run-native package
+.PHONY: build build-native build-frontend run run-dist package
 
 build: build-native build-frontend
 
@@ -15,19 +15,10 @@ run: build-native
 	$(MAKE) -C .. build
 	../zig-out/bin/aerogel --config ./aerogel.cfg.json
 
-run-firefox: build-native
-	$(MAKE) -C .. build
-	../zig-out/bin/aerogel --config ./aerogel.cfg.json --variant firefox
-
 # Serves the built dist/ instead of the dev server.
 run-dist: build
 	$(MAKE) -C .. build
 	../zig-out/bin/aerogel --config ./aerogel.cfg.json --variant dist
-
-# A command-line harness for the native code, without a browser.
-run-native:
-	cd native && zig build dbg
-	./native/native-dbg
 
 # One self-extracting file: the aerogel host with the native library and dist/ appended.
 package: build

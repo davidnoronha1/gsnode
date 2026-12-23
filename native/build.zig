@@ -44,37 +44,5 @@ pub fn build(b: *std.Build) void {
     const native_step = b.step("native", "Build gsnode native shared library");
     native_step.dependOn(&copy_to_native.step);
 
-    // Debug CLI executable
-    const dbg_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    dbg_mod.addIncludePath(b.path("src"));
-    dbg_mod.addIncludePath(b.path("../../runtime"));
-    dbg_mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{
-            "api.c",
-            "exports.c",
-            "_dbg.c",
-        },
-        .flags = &.{ "-Wall", "-Wextra" },
-    });
-    dbg_mod.linkSystemLibrary("gstreamer-1.0", .{});
-    dbg_mod.linkSystemLibrary("glib-2.0", .{});
-    dbg_mod.linkSystemLibrary("gobject-2.0", .{});
-
-    const exe_dbg = b.addExecutable(.{
-        .name = "native-dbg",
-        .root_module = dbg_mod,
-    });
-    const copy_dbg = b.addUpdateSourceFiles();
-    copy_dbg.addCopyFileToSource(exe_dbg.getEmittedBin(), "native-dbg");
-    copy_dbg.step.dependOn(&exe_dbg.step);
-
-    const dbg_step = b.step("dbg", "Build gsnode debug executable");
-    dbg_step.dependOn(&copy_dbg.step);
-
     b.default_step.dependOn(&copy_to_native.step);
 }
