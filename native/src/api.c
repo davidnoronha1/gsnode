@@ -354,7 +354,7 @@ static GString *g_log_buf = NULL;
 
 static void send_pipeline_log(const char *msg) {
   if (msg && *msg && __ag_host && __ag_host->send_message) {
-    __ag_host->send_message("pipeline_log", msg, (uint32_t)strlen(msg));
+    __ag_host->send_message(__ag_host->ctx, "pipeline_log", msg, (uint32_t)strlen(msg));
   }
 }
 
@@ -589,7 +589,7 @@ static void complete_pipeline_output(uint32_t token, const char *output,
   aerogel_arena a;
   if (!ag_arena_init(&a, (uint32_t)sizeof(gs_pipeline_output) + 256)) {
     if (__ag_host && __ag_host->async_result)
-      __ag_host->async_result(token, NULL, 0);
+      __ag_host->async_result(__ag_host->ctx, token, NULL, 0);
     return;
   }
 
@@ -603,13 +603,13 @@ static void complete_pipeline_output(uint32_t token, const char *output,
   if (a.failed) {
     free(a.buf);
     if (__ag_host && __ag_host->async_result)
-      __ag_host->async_result(token, NULL, 0);
+      __ag_host->async_result(__ag_host->ctx, token, NULL, 0);
     return;
   }
 
   memcpy(a.buf + root, &reply, sizeof reply);
   if (__ag_host && __ag_host->async_result)
-    __ag_host->async_result(token, a.buf, a.len);
+    __ag_host->async_result(__ag_host->ctx, token, a.buf, a.len);
   else
     free(a.buf);
 }
