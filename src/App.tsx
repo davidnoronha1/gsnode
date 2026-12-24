@@ -1,11 +1,11 @@
-import { Button, Toolbar } from "@md/ui";
+import { Button, cx, Toolbar } from "@aerogel/ui";
 import { useState, useEffect, useRef } from "preact/hooks"
-import './App.css'
 import { Editor } from './editor/Editor'
 import { Sidebar } from './components/Sidebar'
 import { type GsElementInfo } from './types';
 import { getGStreamerElements, runPipeline, stopPipeline, onPipelineLog } from './services/gst';
 import { type EditorContext } from './editor/logic';
+import styles from "./App.module.css";
 
 function ansiToHtml(input: string): string {
   const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -150,8 +150,8 @@ function App() {
   };
 
   return (
-    <div class="app-container">
-      <Toolbar class="toolbar">
+    <div class={styles.app}>
+      <Toolbar class={styles.toolbar}>
         <Button onClick={handleGenerate}>Generate</Button>
         <Button onClick={handleSaveScript} disabled={!pipeline} title="Download as shell script">
           Save Script
@@ -164,7 +164,7 @@ function App() {
             ■ Stop
           </Button>
         )}
-        <span class={`toolbar__pipeline${pipeline ? "" : " toolbar__pipeline--empty"}`}>
+        <span class={cx(styles.pipeline, !pipeline && styles.pipelineEmpty)}>
           {pipeline || "Canvas is ready — connect pads to build a pipeline"}
         </span>
         <Button
@@ -174,25 +174,25 @@ function App() {
         >
           Terminal {isRunning ? '●' : ''}
         </Button>
-        <span class="toolbar__hint">Connect pads to build a pipeline</span>
+        <span class={styles.hint}>Connect pads to build a pipeline</span>
       </Toolbar>
-      <div class="app-main">
+      <div class={styles.main}>
         <Sidebar elements={elements} onAddNode={handleAddNode} editorContext={editorContext} />
-        <div class="app-editor-column">
+        <div class={styles.editorColumn}>
           <Editor elements={elements} onReady={setEditorContext} />
           {showTerminal && (
-            <div class="terminal-panel">
-              <div class="terminal-panel__header">
-                <div class="terminal-panel__title">
-                  <span class="terminal-panel__icon">❯_</span>
+            <div class={styles.terminal}>
+              <div class={styles.terminalHeader}>
+                <div class={styles.terminalTitle}>
+                  <span class={styles.terminalIcon}>❯_</span>
                   <span>Pipeline Logs & Terminal</span>
                   {isRunning ? (
-                    <span class="terminal-panel__status terminal-panel__status--running">● LIVE</span>
+                    <span class={`${styles.terminalStatus} ${styles.terminalStatusRunning}`}>● LIVE</span>
                   ) : (
-                    <span class="terminal-panel__status">IDLE</span>
+                    <span class={styles.terminalStatus}>IDLE</span>
                   )}
                 </div>
-                <div class="terminal-panel__actions">
+                <div class={styles.terminalActions}>
                   <Button variant="ghost" onClick={handleClearTerminal} title="Clear terminal logs">
                     Clear
                   </Button>
@@ -201,13 +201,13 @@ function App() {
                   </Button>
                 </div>
               </div>
-              <div class="terminal-panel__body">
-                {error && <div class="debug-panel__error"><strong>Error:</strong> {error}</div>}
-                <pre class="terminal-panel__output">
+              <div class={styles.terminalBody}>
+                {error && <div class={styles.error}><strong>Error:</strong> {error}</div>}
+                <pre class={styles.terminalOutput}>
                   {debugOutput ? (
                     <span dangerouslySetInnerHTML={{ __html: ansiToHtml(debugOutput) }} />
                   ) : (
-                    <span class="terminal-panel__placeholder">No active pipeline logs. Click ▶ Run to execute.</span>
+                    <span class={styles.terminalPlaceholder}>No active pipeline logs. Click ▶ Run to execute.</span>
                   )}
                   <div ref={terminalEndRef} />
                 </pre>

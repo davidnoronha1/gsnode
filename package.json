@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build"
+    "build": "tsc && vite build",
+    "typecheck": "tsc"
   },
   "dependencies": {
+    "@aerogel/ui": "workspace:*",
     "@xyflow/react": "^12.8.5",
     "preact": "^11.3.0",
     "react": "npm:@preact/compat@^18.3.2",

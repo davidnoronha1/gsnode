@@ -1,8 +1,10 @@
+import { cx, Input, Select } from "@aerogel/ui";
 import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
 import { memo } from "preact/compat";
 import { useState } from "preact/hooks";
 import { type FlowNode, type NodeProperty, isRequestPad, instantiatePadId } from "./logic";
 import type { GsPadInfo } from "../types";
+import styles from "./GStreamerFlowNode.module.css";
 
 function getHandleTop(index: number, total: number): string {
   if (total <= 1) return "50%";
@@ -45,20 +47,20 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
   );
 
   return (
-    <div class={`gst-node${selected ? " gst-node--selected" : ""}`}>
-      <div class="gst-node__header">
+    <div class={cx(styles.node, selected && styles.selected)}>
+      <div class={styles.header}>
         <div>
-          <div class="gst-node__title">{data.elementInfo.name || "Unnamed"}</div>
-          <div class="gst-node__subtitle">{data.elementInfo.class || "Uncategorized"}</div>
+          <div class={styles.title}>{data.elementInfo.name || "Unnamed"}</div>
+          <div class={styles.subtitle}>{data.elementInfo.class || "Uncategorized"}</div>
         </div>
       </div>
 
-      <div class="gst-node__pads">
-        <div class="gst-node__column gst-node__column--inputs">
-          <div class="gst-node__label">Inputs</div>
-          {inputHandles.length === 0 && <div class="gst-node__empty">None</div>}
+      <div class={styles.pads}>
+        <div class={styles.column}>
+          <div class={styles.label}>Inputs</div>
+          {inputHandles.length === 0 && <div class={styles.empty}>None</div>}
           {inputHandles.map(({ hid }, index) => (
-            <div key={hid} class="gst-node__pad gst-node__pad--input">
+            <div key={hid} class={`${styles.pad} ${styles.padInput}`}>
               <Handle
                 id={hid}
                 type="target"
@@ -70,11 +72,11 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
           ))}
         </div>
 
-        <div class="gst-node__column gst-node__column--outputs">
-          <div class="gst-node__label">Outputs</div>
-          {outputHandles.length === 0 && <div class="gst-node__empty">None</div>}
+        <div class={styles.column}>
+          <div class={styles.label}>Outputs</div>
+          {outputHandles.length === 0 && <div class={styles.empty}>None</div>}
           {outputHandles.map(({ hid }, index) => (
-            <div key={hid} class="gst-node__pad gst-node__pad--output">
+            <div key={hid} class={`${styles.pad} ${styles.padOutput}`}>
               <span>{hid}</span>
               <Handle
                 id={hid}
@@ -88,39 +90,36 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
       </div>
 
       {options.length > 0 && (
-        <div class="gst-node__props">
+        <div class={styles.props}>
           <button
-            class="gst-node__props-toggle"
+            class={styles.propsToggle}
             onClick={() => setPropsOpen((o) => !o)}
           >
-            <span class={`gst-node__props-chevron${propsOpen ? " gst-node__props-chevron--open" : ""}`}>▶</span>
+            <span class={cx(styles.propsChevron, propsOpen && styles.propsChevronOpen)}>▶</span>
             Properties
-            <span class="gst-node__props-count">{options.length}</span>
+            <span class={styles.propsCount}>{options.length}</span>
           </button>
           {propsOpen && (
-            <div class="gst-node__props-list nodrag nopan">
+            <div class={`${styles.propsList} nodrag nopan`}>
               {options.map((opt) => {
                 const key = opt.name ?? "";
                 const defaultVal = defaultValue(key);
                 const displayVal = properties.find((p) => p.key === key)?.value ?? defaultVal;
                 return (
-                  <div key={key} class="gst-node__prop-row">
-                    <label class="gst-node__prop-label" title={opt.blurb ?? ""}>
+                  <div key={key} class={styles.propRow}>
+                    <label class={styles.propLabel} title={opt.blurb ?? ""}>
                       {opt.nick || opt.name || key}
                     </label>
                     {opt.enumValues && opt.enumValues.length > 0 ? (
-                      <select
-                        class="gst-node__prop-input nodrag"
+                      <Select
+                        class={`${styles.propInput} nodrag`}
                         value={displayVal}
-                        onChange={(e) => handlePropertyChange(key, e.currentTarget.value)}
-                      >
-                        {opt.enumValues.map((v) => (
-                          <option key={v} value={v}>{v}</option>
-                        ))}
-                      </select>
+                        onChange={(value) => handlePropertyChange(key, value)}
+                        options={opt.enumValues.map((v) => ({ value: v, label: v }))}
+                      />
                     ) : (
-                      <input
-                        class="gst-node__prop-input nodrag"
+                      <Input
+                        class={`${styles.propInput} nodrag`}
                         type="text"
                         value={displayVal}
                         placeholder={defaultVal || "—"}

@@ -1,7 +1,8 @@
-import { Input, TreeBranch as UiTreeBranch } from "@md/ui";
+import { cx, Input, Select, TreeBranch as UiTreeBranch } from "@aerogel/ui";
 import { useState, useMemo } from "preact/hooks";
 import type { GsElementInfo } from "../types";
 import { type EditorContext } from "../editor/logic";
+import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
   elements: GsElementInfo[];
@@ -48,7 +49,7 @@ function TreeBranch({ label, node, path, expandedPaths, onToggle, onAddNode }: T
       label={label}
       expanded={isExpanded}
       onToggle={() => onToggle(path)}
-      badge={<span class="tree-branch__count">{countElements(node)}</span>}
+      badge={<span class={styles.count}>{countElements(node)}</span>}
     >
       {Object.keys(node.children).sort().map((key) => (
         <TreeBranch
@@ -62,9 +63,9 @@ function TreeBranch({ label, node, path, expandedPaths, onToggle, onAddNode }: T
         />
       ))}
       {node.elements.map((el) => (
-        <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
-          <div class="element-item__name">{el.name}</div>
-          <div class="element-item__class">{el.class}</div>
+        <div key={el.name} class={styles.element} onClick={() => onAddNode(el)}>
+          <div class={styles.elementName}>{el.name}</div>
+          <div class={styles.elementClass}>{el.class}</div>
         </div>
       ))}
     </UiTreeBranch>
@@ -111,41 +112,46 @@ function ScreenRecordPreset({ editorContext, elements }: { editorContext: Editor
   };
 
   return (
-    <div class="preset-card">
-      <button class="preset-card__toggle" onClick={() => setOpen((o) => !o)}>
-        <span class={`tree-branch__chevron${open ? " tree-branch__chevron--open" : ""}`}>▶</span>
+    <div class={styles.preset}>
+      <button class={styles.presetToggle} onClick={() => setOpen((o) => !o)}>
+        <span class={cx(styles.chevron, open && styles.chevronOpen)}>▶</span>
         Screen Recording
       </button>
       {open && (
-        <div class="preset-card__body nodrag nopan">
-          <label class="preset-card__label">Capture mode</label>
-          <select class="gst-node__prop-input" value={mode} onChange={(e) => setMode(e.currentTarget.value as CaptureMode)}>
-            <option value="fullscreen">Full screen</option>
-            <option value="window">Window (by XID)</option>
-            <option value="region">Region</option>
-          </select>
+        <div class={`${styles.presetBody} nodrag nopan`}>
+          <label class={styles.presetLabel}>Capture mode</label>
+          <Select
+            class={styles.presetInput}
+            value={mode}
+            onChange={(next) => setMode(next as CaptureMode)}
+            options={[
+              { value: "fullscreen", label: "Full screen" },
+              { value: "window", label: "Window (by XID)" },
+              { value: "region", label: "Region" },
+            ]}
+          />
 
           {mode === "window" && (
             <>
-              <label class="preset-card__label">Window XID</label>
-              <input class="gst-node__prop-input" value={windowId} onInput={(e) => setWindowId(e.currentTarget.value)} placeholder="e.g. 0x1234abcd" />
+              <label class={styles.presetLabel}>Window XID</label>
+              <Input class={styles.presetInput} value={windowId} onInput={(e) => setWindowId(e.currentTarget.value)} placeholder="e.g. 0x1234abcd" />
             </>
           )}
           {mode === "region" && (
-            <div class="preset-card__coords">
+            <div class={styles.presetCoords}>
               {[["startx", sx, setSx], ["starty", sy, setSy], ["endx", ex, setEx], ["endy", ey, setEy]].map(([lbl, val, set]) => (
-                <div key={lbl as string} class="preset-card__coord">
-                  <label class="preset-card__label">{lbl as string}</label>
-                  <input class="gst-node__prop-input" value={val as string} onInput={(e) => (set as (v: string) => void)(e.currentTarget.value)} />
+                <div key={lbl as string} class={styles.presetCoord}>
+                  <label class={styles.presetLabel}>{lbl as string}</label>
+                  <Input class={styles.presetInput} value={val as string} onInput={(e) => (set as (v: string) => void)(e.currentTarget.value)} />
                 </div>
               ))}
             </div>
           )}
 
-          <label class="preset-card__label">Output file</label>
-          <input class="gst-node__prop-input" value={output} onInput={(e) => setOutput(e.currentTarget.value)} placeholder="recording.mp4" />
+          <label class={styles.presetLabel}>Output file</label>
+          <Input class={styles.presetInput} value={output} onInput={(e) => setOutput(e.currentTarget.value)} placeholder="recording.mp4" />
 
-          <button class="preset-card__add" onClick={add}>Add to canvas</button>
+          <button class={styles.presetAdd} onClick={add}>Add to canvas</button>
         </div>
       )}
     </div>
@@ -185,11 +191,11 @@ export function Sidebar({ elements, onAddNode, editorContext }: SidebarProps) {
   const isSearching = filter.trim() !== "";
 
   return (
-    <div class="sidebar">
+    <div class={styles.sidebar}>
       <h3>Elements</h3>
 
-      <div class="sidebar__presets">
-        <div class="sidebar__presets-label">Presets</div>
+      <div class={styles.presets}>
+        <div class={styles.presetsLabel}>Presets</div>
         <ScreenRecordPreset editorContext={editorContext} elements={elements} />
       </div>
 
@@ -198,17 +204,17 @@ export function Sidebar({ elements, onAddNode, editorContext }: SidebarProps) {
         placeholder="Search..."
         value={filter}
         onInput={(e) => setFilter(e.currentTarget.value)}
-        class="sidebar__search"
+        class={styles.search}
       />
-      <div class="sidebar__content">
+      <div class={styles.content}>
         {isSearching
           ? Object.keys(groupedElements).sort().map((cat) => (
               <div key={cat}>
-                <div class="sidebar__category">{cat}</div>
+                <div class={styles.category}>{cat}</div>
                 {groupedElements[cat].map((el) => (
-                  <div key={el.name} class="element-item" onClick={() => onAddNode(el)}>
-                    <div class="element-item__name">{el.name}</div>
-                    <div class="element-item__class">{el.class}</div>
+                  <div key={el.name} class={styles.element} onClick={() => onAddNode(el)}>
+                    <div class={styles.elementName}>{el.name}</div>
+                    <div class={styles.elementClass}>{el.class}</div>
                   </div>
                 ))}
               </div>

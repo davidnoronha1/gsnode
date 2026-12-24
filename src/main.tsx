@@ -1,6 +1,4 @@
-import "@md/ui/tokens.css";
-import "@md/ui/base.css";
-import "@md/ui/ui.css";
+import "@aerogel/ui/base.css";
 import { render } from "preact";
 import App from "./App.tsx";
 

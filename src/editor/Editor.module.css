@@ -1,0 +1,116 @@
+.shell {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--bg);
+}
+
+.flow {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  --xy-edge-stroke: var(--accent);
+  --xy-edge-stroke-selected: #60a5fa;
+  --xy-connectionline-stroke: #60a5fa;
+  --xy-handle-background-color: var(--accent);
+  --xy-handle-border-color: var(--surface-2);
+  --xy-attribution-background-color: transparent;
+  --xy-controls-button-background-color: var(--surface-2);
+  --xy-controls-button-background-color-hover: var(--surface-hover);
+  --xy-controls-button-color: var(--muted);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-md);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 80%, transparent);
+  --xy-minimap-mask-stroke-color: var(--accent);
+  --xy-minimap-node-background-color: var(--accent);
+  --xy-minimap-node-stroke-color: transparent;
+  --xy-background-pattern-color: var(--border);
+}
+
+.flow :global(.react-flow__handle) {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface-2) !important;
+  background: var(--accent) !important;
+}
+
+.flow :global(.react-flow__edge-path) {
+  stroke: var(--accent) !important;
+  stroke-width: 2 !important;
+}
+
+.flow :global(.react-flow__edge.selected) :global(.react-flow__edge-path) {
+  stroke: #60a5fa !important;
+}
+
+.flow :global(.react-flow__controls) {
+  background: var(--surface-2) !important;
+  border-radius: var(--radius-md) !important;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.flow :global(.react-flow__controls-button) {
+  background: var(--surface-2) !important;
+  border-bottom: 1px solid var(--border) !important;
+  fill: var(--muted) !important;
+  color: var(--muted) !important;
+}
+
+.flow :global(.react-flow__controls-button):hover {
+  background: var(--surface-hover) !important;
+  fill: var(--text) !important;
+  color: var(--text) !important;
+}
+
+.flow :global(.react-flow__minimap) {
+  background: var(--surface) !important;
+  border-radius: var(--radius-md) !important;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.flow :global(.react-flow__minimap-mask) {
+  fill: color-mix(in srgb, var(--bg) 80%, transparent) !important;
+}
+
+.flow :global(.react-flow__minimap-node) {
+  fill: var(--accent) !important;
+  stroke: none !important;
+}
+
+.dialog {
+  border-color: var(--accent);
+}
+
+.reason {
+  font-size: 12px;
+  color: var(--danger-text);
+  font-family: var(--mono);
+  margin-bottom: 14px;
+  padding: 6px 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  word-break: break-all;
+}
+
+.label {
+  font-size: 10px;
+  color: var(--subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}

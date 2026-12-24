@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@md/ui";
+import { Button, Dialog, DialogButtons } from "@aerogel/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   addEdge,
@@ -31,6 +31,7 @@ import {
   type PresetNodeSpec,
 } from "./logic";
 import type { GsElementInfo, GsPadInfo } from "../types";
+import styles from "./Editor.module.css";
 
 function firstPadId(pads: GsPadInfo[]): string | null {
   if (pads.length === 0) return null;
@@ -210,7 +211,7 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
   }, [nodes.length, reactFlow]);
 
   return (
-    <div class="editor-shell">
+    <div class={styles.shell}>
       <ReactFlow
         colorMode="dark"
         nodes={nodes}
@@ -223,7 +224,7 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
         deleteKeyCode={["Backspace", "Delete"]}
         connectionMode={ConnectionMode.Strict}
         proOptions={{ hideAttribution: true }}
-        className="editor-flow"
+        className={styles.flow}
       >
         <Background gap={24} size={1.5} color="rgba(148, 163, 184, 0.12)" />
         <MiniMap pannable zoomable />
@@ -236,29 +237,29 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
           if (!open) setPendingConn(null);
         }}
         title="Incompatible Caps"
-        class="converter-dialog"
+        class={styles.dialog}
       >
         {pendingConn && (
           <>
-            <div class="converter-dialog__reason">{pendingConn.reason}</div>
+            <div class={styles.reason}>{pendingConn.reason}</div>
             {pendingConn.converters.length > 0 && (
               <>
-                <div class="converter-dialog__label">Insert converter</div>
-                <div class="converter-dialog__suggestions">
+                <div class={styles.label}>Insert converter</div>
+                <div class={styles.suggestions}>
                   <Button variant="primary" onClick={insertConverters}>
                     {pendingConn.converters.map((el) => el.name).join(" + ")}
                   </Button>
                 </div>
               </>
             )}
-            <div class="ui-modal-buttons">
+            <DialogButtons>
               <Button onClick={() => { commitConnection(pendingConn.connection); setPendingConn(null); }}>
                 Connect anyway
               </Button>
               <Button variant="danger" onClick={() => setPendingConn(null)}>
                 Cancel
               </Button>
-            </div>
+            </DialogButtons>
           </>
         )}
       </Dialog>

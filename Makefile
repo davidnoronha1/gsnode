@@ -7,7 +7,7 @@ build-native:
 	cd native && zig build
 
 build-frontend:
-	bun install --frozen-lockfile
+	cd .. && bun install --frozen-lockfile
 	bun run build
 
 # Aerogel starts the Vite dev server itself (autoRun in aerogel.cfg.json).
