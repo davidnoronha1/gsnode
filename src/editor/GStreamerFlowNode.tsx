@@ -1,28 +1,65 @@
-import { cx, Input, Select } from "@aerogel/ui";
+import { TreeBranch } from "@aerogel/ui";
+import { Card, Flex, Grid, Select, Text, TextField } from "@radix-ui/themes";
 import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
 import { memo } from "preact/compat";
 import { useState } from "preact/hooks";
-import { type FlowNode, type NodeProperty, isRequestPad, instantiatePadId } from "./logic";
-import type { GsPadInfo } from "../types";
+import { Field } from "../components/Field";
+import type { GsOptionInfo, GsPadInfo } from "../types";
+import { instantiatePadId, isRequestPad, type FlowNode, type NodeProperty } from "./logic";
 import styles from "./GStreamerFlowNode.module.css";
 
-function getHandleTop(index: number, total: number): string {
-  if (total <= 1) return "50%";
-  return `${((index + 1) / (total + 1)) * 100}%`;
+/** The pad's name, or for a request pad one for each instance and a free one. */
+function handleIds(pad: GsPadInfo, instances = 0): string[] {
+  if (!isRequestPad(pad)) return [pad.name];
+  return Array.from({ length: instances + 1 }, (_, i) => instantiatePadId(pad.name, i));
 }
 
-function getPadHandleIds(pad: GsPadInfo, instanceCount: number): string[] {
-  if (isRequestPad(pad)) {
-    const count = Math.max(1, instanceCount + 1);
-    return Array.from({ length: count }, (_, i) => instantiatePadId(pad.name ?? `pad_%u`, i));
-  }
-  return [pad.name ?? "pad"];
+function Pads({ title, type, ids }: { title: string; type: "source" | "target"; ids: string[] }) {
+  const isInput = type === "target";
+  return (
+    <Flex direction="column" gap="1" align={isInput ? "start" : "end"}>
+      <Text size="1" color="gray">
+        {title}
+      </Text>
+      {ids.length === 0 && <Text size="1">None</Text>}
+      {ids.map((id) => (
+        <Text key={id} size="1" className={styles.pad}>
+          {id}
+          <Handle id={id} type={type} position={isInput ? Position.Left : Position.Right} />
+        </Text>
+      ))}
+    </Flex>
+  );
+}
+
+function PropertyField({ option, value, onChange }: { option: GsOptionInfo; value: string; onChange: (value: string) => void }) {
+  return (
+    <Field label={option.nick || option.name} title={option.blurb}>
+      {option.enumValues.length > 0 ? (
+        <Select.Root size="1" value={value} onValueChange={onChange}>
+          <Select.Trigger />
+          <Select.Content>
+            {option.enumValues.filter(Boolean).map((v) => (
+              <Select.Item key={v} value={v}>
+                {v}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select.Root>
+      ) : (
+        <TextField.Root
+          size="1"
+          value={value}
+          placeholder={option.defaultValue || "—"}
+          onInput={(e) => onChange(e.currentTarget.value)}
+        />
+      )}
+    </Field>
+  );
 }
 
 export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, selected }: NodeProps<FlowNode>) {
-  const inputs = data.elementInfo.inputPads ?? [];
-  const outputs = data.elementInfo.outputPads ?? [];
-  const options = data.elementInfo.options ?? [];
+  const { name, class: elementClass, inputPads, outputPads, options } = data.elementInfo;
   const [propsOpen, setPropsOpen] = useState(false);
   const { updateNodeData } = useReactFlow<FlowNode>();
   // Edited here and copied to the node data. Under Preact, `data` comes back from xyflow a frame
@@ -32,107 +69,46 @@ export const GStreamerFlowNode = memo(function GStreamerFlowNode({ id, data, sel
 
   const defaultValue = (key: string) => options.find((o) => o.name === key)?.defaultValue ?? "";
 
-  const handlePropertyChange = (key: string, value: string) => {
-    const newProps: NodeProperty[] = [...properties.filter((p) => p.key !== key), { key, value }];
-    setProperties(newProps);
+  const setProperty = (key: string, value: string) => {
+    const next: NodeProperty[] = [...properties.filter((p) => p.key !== key), { key, value }];
+    setProperties(next);
     // The pipeline only gets what differs from the defaults.
-    updateNodeData(id, { properties: newProps.filter((p) => p.value !== "" && p.value !== defaultValue(p.key)) });
+    updateNodeData(id, { properties: next.filter((p) => p.value !== "" && p.value !== defaultValue(p.key)) });
   };
 
-  const inputHandles = inputs.flatMap((pad) =>
-    getPadHandleIds(pad, data.instancePads[pad.name ?? ""] ?? 0).map((hid) => ({ pad, hid })),
-  );
-  const outputHandles = outputs.flatMap((pad) =>
-    getPadHandleIds(pad, data.instancePads[pad.name ?? ""] ?? 0).map((hid) => ({ pad, hid })),
-  );
+  const ids = (pads: GsPadInfo[]) => pads.flatMap((pad) => handleIds(pad, data.instancePads[pad.name]));
 
   return (
-    <div class={cx(styles.node, selected && styles.selected)}>
-      <div class={styles.header}>
-        <div>
-          <div class={styles.title}>{data.elementInfo.name || "Unnamed"}</div>
-          <div class={styles.subtitle}>{data.elementInfo.class || "Uncategorized"}</div>
-        </div>
-      </div>
-
-      <div class={styles.pads}>
-        <div class={styles.column}>
-          <div class={styles.label}>Inputs</div>
-          {inputHandles.length === 0 && <div class={styles.empty}>None</div>}
-          {inputHandles.map(({ hid }, index) => (
-            <div key={hid} class={`${styles.pad} ${styles.padInput}`}>
-              <Handle
-                id={hid}
-                type="target"
-                position={Position.Left}
-                style={{ top: getHandleTop(index, inputHandles.length) }}
-              />
-              <span>{hid}</span>
-            </div>
-          ))}
-        </div>
-
-        <div class={styles.column}>
-          <div class={styles.label}>Outputs</div>
-          {outputHandles.length === 0 && <div class={styles.empty}>None</div>}
-          {outputHandles.map(({ hid }, index) => (
-            <div key={hid} class={`${styles.pad} ${styles.padOutput}`}>
-              <span>{hid}</span>
-              <Handle
-                id={hid}
-                type="source"
-                position={Position.Right}
-                style={{ top: getHandleTop(index, outputHandles.length) }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
+    <Card className={styles.node} data-selected={selected}>
+      <Text as="div" size="2" weight="bold">
+        {name || "Unnamed"}
+      </Text>
+      <Text as="div" size="1" color="blue">
+        {elementClass || "Uncategorized"}
+      </Text>
+      <Grid columns="2" my="2">
+        <Pads title="Inputs" type="target" ids={ids(inputPads)} />
+        <Pads title="Outputs" type="source" ids={ids(outputPads)} />
+      </Grid>
       {options.length > 0 && (
-        <div class={styles.props}>
-          <button
-            class={styles.propsToggle}
-            onClick={() => setPropsOpen((o) => !o)}
-          >
-            <span class={cx(styles.propsChevron, propsOpen && styles.propsChevronOpen)}>▶</span>
-            Properties
-            <span class={styles.propsCount}>{options.length}</span>
-          </button>
-          {propsOpen && (
-            <div class={`${styles.propsList} nodrag nopan`}>
-              {options.map((opt) => {
-                const key = opt.name ?? "";
-                const defaultVal = defaultValue(key);
-                const displayVal = properties.find((p) => p.key === key)?.value ?? defaultVal;
-                return (
-                  <div key={key} class={styles.propRow}>
-                    <label class={styles.propLabel} title={opt.blurb ?? ""}>
-                      {opt.nick || opt.name || key}
-                    </label>
-                    {opt.enumValues && opt.enumValues.length > 0 ? (
-                      <Select
-                        class={`${styles.propInput} nodrag`}
-                        value={displayVal}
-                        onChange={(value) => handlePropertyChange(key, value)}
-                        options={opt.enumValues.map((v) => ({ value: v, label: v }))}
-                      />
-                    ) : (
-                      <Input
-                        class={`${styles.propInput} nodrag`}
-                        type="text"
-                        value={displayVal}
-                        placeholder={defaultVal || "—"}
-                        onInput={(e) => handlePropertyChange(key, e.currentTarget.value)}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <TreeBranch
+          label="Properties"
+          badge={options.length}
+          expanded={propsOpen}
+          onToggle={() => setPropsOpen(!propsOpen)}
+        >
+          <Flex direction="column" gap="2" p="1" className="nodrag nopan">
+            {options.map((option) => (
+              <PropertyField
+                key={option.name}
+                option={option}
+                value={properties.find((p) => p.key === option.name)?.value ?? option.defaultValue}
+                onChange={(value) => setProperty(option.name, value)}
+              />
+            ))}
+          </Flex>
+        </TreeBranch>
       )}
-    </div>
+    </Card>
   );
 });

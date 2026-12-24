@@ -9,7 +9,10 @@
   },
   "dependencies": {
     "@aerogel/ui": "workspace:*",
+    "@radix-ui/themes": "^3.3.0",
     "@xyflow/react": "^12.8.5",
+    "anser": "^2.4.0",
+    "lucide-preact": "^1.96.0",
     "preact": "^11.3.0",
     "react": "npm:@preact/compat@^18.3.2",
     "react-dom": "npm:@preact/compat@^18.3.2"

@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogButtons } from "@aerogel/ui";
+import { Box, useThemeContext } from "@radix-ui/themes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   addEdge,
@@ -13,12 +13,11 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChange,
-  type NodeChange,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { findCapsMismatch } from "./caps";
+import { CapsDialog } from "./CapsDialog";
 import { GStreamerFlowNode } from "./GStreamerFlowNode.tsx";
 import {
   buildPipeline,
@@ -59,19 +58,17 @@ const nodeTypes: NodeTypes = {
 };
 
 function FlowCanvas({ elements, onReady }: EditorProps) {
-  const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>([]);
-  const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [pendingConn, setPendingConn] = useState<PendingConn | null>(null);
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
   const nextOffsetRef = useRef(0);
   const reactFlow = useReactFlow<FlowNode, Edge>();
+  const { appearance } = useThemeContext();
 
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
   useEffect(() => { edgesRef.current = edges; }, [edges]);
-
-  const onNodesChange = (changes: NodeChange<FlowNode>[]) => onNodesChangeBase(changes);
-  const onEdgesChange = (changes: EdgeChange<Edge>[]) => onEdgesChangeBase(changes);
 
   const bumpInstancePad = useCallback((nodeId: string, templatePadName: string) => {
     setNodes((nds) =>
@@ -211,9 +208,9 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
   }, [nodes.length, reactFlow]);
 
   return (
-    <div class={styles.shell}>
+    <Box flexGrow="1" minHeight="0">
       <ReactFlow
-        colorMode="dark"
+        colorMode={appearance === "light" ? "light" : "dark"}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -226,44 +223,24 @@ function FlowCanvas({ elements, onReady }: EditorProps) {
         proOptions={{ hideAttribution: true }}
         className={styles.flow}
       >
-        <Background gap={24} size={1.5} color="rgba(148, 163, 184, 0.12)" />
+        <Background gap={24} size={1.5} />
         <MiniMap pannable zoomable />
         <Controls />
       </ReactFlow>
 
-      <Dialog
-        open={pendingConn !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingConn(null);
-        }}
-        title="Incompatible Caps"
-        class={styles.dialog}
-      >
-        {pendingConn && (
-          <>
-            <div class={styles.reason}>{pendingConn.reason}</div>
-            {pendingConn.converters.length > 0 && (
-              <>
-                <div class={styles.label}>Insert converter</div>
-                <div class={styles.suggestions}>
-                  <Button variant="primary" onClick={insertConverters}>
-                    {pendingConn.converters.map((el) => el.name).join(" + ")}
-                  </Button>
-                </div>
-              </>
-            )}
-            <DialogButtons>
-              <Button onClick={() => { commitConnection(pendingConn.connection); setPendingConn(null); }}>
-                Connect anyway
-              </Button>
-              <Button variant="danger" onClick={() => setPendingConn(null)}>
-                Cancel
-              </Button>
-            </DialogButtons>
-          </>
-        )}
-      </Dialog>
-    </div>
+      {pendingConn && (
+        <CapsDialog
+          reason={pendingConn.reason}
+          converters={pendingConn.converters.map((el) => el.name)}
+          onInsert={insertConverters}
+          onConnect={() => {
+            commitConnection(pendingConn.connection);
+            setPendingConn(null);
+          }}
+          onCancel={() => setPendingConn(null)}
+        />
+      )}
+    </Box>
   );
 }
 
